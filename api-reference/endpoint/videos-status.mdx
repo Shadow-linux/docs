@@ -2,3 +2,18 @@
 title: '/v1/videos/{video_id}'
 openapi: 'GET /v1/videos/{video_id}'
 ---
+
+用提交任务的原 API Key 查询。路径中的 `CALL_ID` 是平台受理响应的 `id`。
+
+```bash
+curl -fsS -H "Authorization: Bearer $API_KEY" "https://api.tokenops.ai/v1/videos/$CALL_ID"
+```
+
+| 状态 | 客户端操作 |
+| --- | --- |
+| `queued`、`in_progress` | 保存任务号，稍后查询 |
+| `review` | 保留原任务号，等待费用或交付凭据核对。方舟用量超预估且成片已验证时，复核结算后可通过同一任务取得原片 |
+| `completed` | 使用返回的相对路径 `content_url` 下载 MP4 |
+| `failed` | 本任务没有可交付的成片。费用可在本人的调用账单中核对 |
+
+`seconds` 是申请的秒数，类型为字符串。`output_seconds` 是完成后验证的成片秒数，类型为整数。方舟的视频费用以输出 token 计量。`created_at` 和 `expires_at` 为 Unix 秒时间戳。任务过期或使用其他有效 Key 查询时返回 404。

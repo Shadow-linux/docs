@@ -1,7 +1,11 @@
 ---
-title: 'OpenAI 图片生成 / 编辑示例'
-description: '使用 OpenAI 兼容接口（gpt-image-2 / gpt-image-1 系列）生成与编辑图片的完整示例'
+title: 'GPT Image 文生图'
+description: '按已发布的模型选取尺寸和质量，使用同步图片生成接口。'
 ---
+
+在模型广场选择当前租户已发布的 GPT Image 模型。用纯文本提示词提交同步图片生成，返回经过核验的 PNG。需要按参考图编辑时，选择支持该操作的方舟模型。[文生图请求示例](/api-reference/endpoint/images-generations) · [单图编辑示例](/api-reference/endpoint/images-edits)
+
+<Accordion title="旧平台接口与完整示例（历史）">
 
 # OpenAI 图片生成 / 编辑
 
@@ -470,3 +474,5 @@ r = requests.post(
 | 抠图 / 背景替换 | edits + mask | mask 边缘要干净，alpha=0 为"替换处" |
 | 风格转换 | edits（不带 mask） | prompt 指明目标风格 |
 | 多参考图合成 | edits 多 `image` | 按数组顺序上传，主体图放第一个 |
+
+</Accordion>

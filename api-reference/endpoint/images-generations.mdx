@@ -1,4 +1,43 @@
 ---
 title: '/v1/images/generations'
 openapi: 'POST /v1/images/generations'
---- 
+---
+
+## 同步图片生成
+
+使用平台 API Key，`model` 填模型广场中已发布的公开名。模型的价格模板决定按张还是按 token 结算。`prompt` 为非空文本，最多 32,000 个 Unicode 码点。省略 `n` 时申请 1 张 PNG。
+
+将 `GATEWAY`、`API_KEY`、`MODEL` 分别设为网关地址、平台 Key 和公开模型名。为这次生成执行一次 `REQUEST_ID=$(uuidgen)`，重试时复用它。以下命令向模型申请 1 张图片，将实际收到的 PNG 写入文件。
+
+```bash
+set -o pipefail
+jq -n --arg model "$MODEL" '{model:$model,prompt:"画一只停在树枝上的蓝色小鸟",n:1,size:"1024x1024"}' |
+  curl --fail "$GATEWAY/v1/images/generations" \
+    -H "Authorization: Bearer $API_KEY" -H "Idempotency-Key: $REQUEST_ID" \
+    -H 'Content-Type: application/json' --data-binary @- |
+  python3 -c 'import base64,json,pathlib,sys
+for i,item in enumerate(json.load(sys.stdin)["data"],1):
+    pathlib.Path(f"image-{i}.png").write_bytes(base64.b64decode(item["b64_json"],validate=True))'
+```
+
+| 模型绑定 | 每次张数 | 尺寸 `size` | 质量 `quality` |
+|---|---|---|---|
+| 方舟 Seedream 5.0 Flash | 1 | 默认或 `auto` 为 `1024x1024`，也支持 `1536x1024`、`1024x1536`、`2048x2048` | 省略或 `auto` |
+| Azure GPT Image | 1–10 | `auto`、`1024x1024`、`1536x1024`、`1024x1536` | `auto`、`low`、`medium`、`high` |
+| Gemini 2.5 Flash Image（GenAI 或 Vertex AI） | 1 | 默认、`auto` 或 `1024x1024`，均为 1024 方图 | 省略或 `auto` |
+| 千问 Qwen-Image 2.0 / 2.0 Pro | 1–6，2048 方图最多 4 张 | 默认或 `auto` 为 `2048x2048`，也支持 `1024x1024`、`1536x1024`、`1024x1536` | 省略或 `auto` |
+
+网关按公开模型的有效绑定选择支持这些参数的账号。该模型有可用账号但均不支持所选参数时返回 400，资金预留为零。成功响应的 `data[].b64_json` 是经过验证的 PNG，上游提供时还会返回整数时间戳 `created`。单张上游 PNG 上限为 12 MiB，整批限 16,777,216 像素、响应 JSON 限 64 MiB。例如千问申请 6 张时，可选 `1024x1024`。该模型省略尺寸会按 2048 方图处理，6 张超过整批上限。千问会截断超过 1,300 token 的提示词。[千问生图接口](https://www.alibabacloud.com/help/en/model-studio/qwen-image-api)
+
+### 费用与查询
+
+| 模型价格模板 | 本次生成如何计费 |
+|---|---|
+| `image-count` | 按申请张数预留，按核实的张数结算。例如 Azure 申请 3 张、实际交付 2 张时扣 2 张。方舟核对供应商报告的张数与尺寸。千问在全部申请的 PNG 均已取回、核实尺寸且与供应商回执张数一致后结算。缺图、下载失败或数量矛盾时返回 502 并保留预留。 |
+| `image-token` | 平台按发布的输入窗口预留文本输入。Azure 的 GPT Image 模型按质量、尺寸及张数预留图像输出。Gemini 2.5 Flash Image 每次预留 1,290 个图像输出 token。最终按供应商确认的 token 明细结算。这个纯文本入口的图像输入预留为零。 |
+
+token 模型用提示词的 UTF-8 字节数检查输入窗口，超过模型的 `context_tokens` 会在预留前返回 400。一个汉字可能占多个字节。Azure 输出预留按每张图片计算，例如 1024×1024 的 `low` 预留 272 个输出 token。质量省略或选 `auto` 时按 `high` 预留，尺寸省略或选 `auto` 时取该质量的最大值。两项都自动时每张预留 6240 个输出 token。[OpenAI GPT Image 输出 token 表](https://developers.openai.com/api/docs/guides/image-generation/#models-prior-to-gpt-image-2)
+
+成功响应返回 PNG。登录控制台后可凭响应头 `X-Request-Id` 查询 `GET /v1/billing/calls/{call_id}`。上游明确限流返回 429 并释放预留。Azure token 模型收到上游 400 时，平台保留预留并核对是否产生费用。空结果、损坏图片、超出申请张数、用量缺失或矛盾、实测超出预留上限会返回 502，供应商超时会返回 504。待核对时保留预留，核实后按原价格结算或释放。
+
+相同业务请求重试时复用原 `Idempotency-Key`。已受理的重复请求返回 409 和原调用号。若在受理前收到 503 和 `image_generation_busy`，可按 `Retry-After` 提示用同一键重试。

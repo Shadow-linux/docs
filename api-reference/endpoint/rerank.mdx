@@ -1,0 +1,22 @@
+---
+title: "文本重排"
+openapi: "POST /v1/rerank"
+---
+
+按候选文档与查询的相关性返回排名。用请求头 `Authorization: Bearer <API_KEY>` 传入平台模型 Key，将 `model` 替换成当前租户已启用的重排模型名称。
+
+```json
+{
+  "model": "<RERANK_MODEL>",
+  "query": "如何申请退款？",
+  "documents": ["月账单下载指南", "订单退款流程"],
+  "top_n": 1,
+  "return_documents": true
+}
+```
+
+`query` 和每篇文档的文本都须非空。`documents` 接受字符串或仅含 `text` 的对象。也可改用 `texts` 提交字符串数组，两种字段只传一个。`top_n` 最小为 1，最大为文档数，省略时返回全部。成功响应的 `results[].index` 从 0 开始，对应请求中的文档；`relevance_score` 是相关性分数。`return_documents: true` 时通过 `document.text` 取回该文档的原文。
+
+平台按查询与每篇候选文档组成的配对预留，按已核实的输入 token 与受理时的人民币价格结算。若上游返回结果条数不足，接口返回 502 并保留预留。若结果完整但用量缺失或矛盾，仍可返回排名，省略 `usage`，等待核对。
+
+每次新调用可指定唯一的 `Idempotency-Key`。同一模型 Key 重试已受理请求时沿用原键和请求体；收到 409 时，用响应头 `X-Request-Id` 核对原调用。

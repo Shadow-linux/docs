@@ -2,3 +2,11 @@
 title: '/v1/videos/{video_id}/content'
 openapi: 'GET /v1/videos/{video_id}/content'
 ---
+
+原任务状态为 `completed` 后，在提交任务的模型 API 域名下访问返回的相对路径 `content_url`，并携带原 API Key。
+
+```bash
+curl -fsS -H "Authorization: Bearer $API_KEY" "https://api.tokenops.ai/v1/videos/$CALL_ID/content" -o video.mp4
+```
+
+成功返回 `video/mp4` 二进制文件，最大 64 MiB。下载前平台核验任务归属、结算状态、文件长度及 SHA-256。可访问期限从任务创建起算 24 小时，以状态接口的 `expires_at` 为准。成片尚未开放、任务过期或使用其他有效 Key 时返回 404。下载繁忙时会返回 503 和 `Retry-After`，稍后可重试原路径。

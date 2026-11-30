@@ -1,7 +1,11 @@
 ---
-title: 'Nano Banana (Gemini) 图片生成'
-description: '使用 Gemini 原生图像生成功能，通过对话方式创建和编辑图像'
+title: 'Gemini 2.5 Flash Image 文生图'
+description: '通过平台同步文生图接口生成一张 1024 方图。'
 ---
+
+用租户发布的 Gemini 2.5 Flash Image 模型名称和纯文本提示词调用 `POST /v1/images/generations`，每次生成一张 1024×1024 PNG，从 `data[0].b64_json` 取得图片。[请求示例与计费](/api-reference/endpoint/images-generations)
+
+<Accordion title="旧平台接口与完整示例（历史）">
 
 # Gemini 图片生成
 
@@ -453,3 +457,4 @@ data = {
 }
 ```
 
+</Accordion>

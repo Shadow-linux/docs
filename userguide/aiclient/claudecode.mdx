@@ -1,11 +1,10 @@
 ---
-title: "Claude Code 接入指南"
+title: "Claude Code 与 Messages 文本接口"
 ---
 
-Claude Code 是 Anthropic 推出的专业编码助手，功能强大但使用门槛较高。不仅需登录专属 Claude 账号，还需购买官方月度订阅才能解锁。为了让 TokenOPS.AI 平台用户更便捷的享受这一工具，我们已完成对 Claude Code 进行兼容，您可通过下列方式安装使用。
+TokenOps 的 `POST /v1/messages` 接受文本消息。可通过当前租户已发布的 Messages 模型进行对话，或接收逐段返回的文本。Claude Code 的工具定义、工具结果和文件操作超出当前协议范围。[Messages 请求格式](/api-reference/endpoint/messages)
 
-> 适用于 macOS / Linux / Windows(WSL/PowerShell)  
-> 国内网络已给出镜像方案，5 分钟搞定。
+<Accordion title="旧版 Claude Code 配置步骤（历史参考）">
 
 ### 准备工作
 
@@ -184,3 +183,5 @@ claude
 ```
 
 尽情享受由 TokenOPS.AI 驱动的强大编码体验吧！
+
+</Accordion>

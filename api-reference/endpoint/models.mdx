@@ -1,0 +1,10 @@
+---
+title: "列出可见模型"
+openapi: "GET /v1/models"
+---
+
+用 `Authorization: Bearer <API_KEY>` 获取当前模型 Key 能看到的已发布模型。将 `data[].id` 用作模型请求中的 `model`。这个查询不调用模型供应商，也不产生模型调用费用。
+
+响应包含 `object: "list"` 和 `data` 数组。没有可见模型时，`data` 为空数组。每个条目的 `object` 为 `model`，`created` 是模型在目录中首次发布的 Unix 秒，`owned_by` 为公开目录的所有者 `tokenops`。
+
+可见模型的 `type` 用数字表示，`1` 是文本、`2` 是图片、`5` 是向量、`10` 是重排、`15` 是视频。基础文本模型可能带有 `model_price.text`，其中 `currency_type` 为 `1` 时价格单位是人民币每千 token，为 `2` 时是人民币每百万 token。高级计价规则可在模型广场查看。

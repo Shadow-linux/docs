@@ -1,11 +1,10 @@
 ---
-title: "Codex CLI 接入指南"
+title: "Codex CLI 与 Responses 文本接口"
 ---
 
-Codex CLI 是 OpenAI 推出的轻量级编码代理，可以在终端中直接与 AI 进行交互式对话，完成代码编写、文件操作等任务。TokenOPS.AI 平台已完成对 Codex CLI 的兼容，您可通过下列方式安装使用。
+TokenOps 的 Responses 接入地址为 `https://api.tokenops.ai/v1`，使用当前租户签发的模型 Key 和已发布的 Responses 模型名。平台接受文本输入和流式文本输出。Codex 发起的文件编辑、命令执行等工具请求超出当前文本协议范围。[Responses 请求与续聊示例](/api-reference/endpoint/responses)
 
-> 适用于 macOS / Linux / Windows
-> 国内网络已给出镜像方案，5 分钟搞定。
+<Accordion title="旧版 Codex CLI 配置步骤（历史参考）">
 
 ### 准备工作
 
@@ -62,12 +61,12 @@ vim ~/.codex/config.toml
 
 ```toml
 model = "gpt-5-2025-08-07"
-model_provider = "azure"
+model_provider = "tokenops"
 
-[model_providers.azure]
-name = "azure"
-base_url = "https://model-api.skyengine.com.cn/v1"
-env_key = "OPENAI_API_KEY"
+[model_providers.tokenops]
+name = "TokenOps"
+base_url = "https://api.tokenops.ai/v1"
+env_key = "TOKENOPS_API_KEY"
 wire_api = "responses"
 stream_max_retries = 5
 request_max_retries = 5
@@ -85,7 +84,7 @@ vim ~/.bash_profile
 
 ```bash
 # TokenOPS.AI Codex CLI 配置
-export OPENAI_API_KEY="ak-xxxxxxxxxxxxxxxx"  # 替换为您的实际 API Key
+export TOKENOPS_API_KEY="ak-xxxxxxxxxxxxxxxx"  # 替换为您的实际 API Key
 ```
 
 激活环境变量：
@@ -131,12 +130,12 @@ notepad $env:USERPROFILE\.codex\config.toml
 
 ```toml
 model = "gpt-5-2025-08-07"
-model_provider = "azure"
+model_provider = "tokenops"
 
-[model_providers.azure]
-name = "azure"
-base_url = "https://model-api.skyengine.com.cn/v1"
-env_key = "OPENAI_API_KEY"
+[model_providers.tokenops]
+name = "TokenOps"
+base_url = "https://api.tokenops.ai/v1"
+env_key = "TOKENOPS_API_KEY"
 wire_api = "responses"
 stream_max_retries = 5
 request_max_retries = 5
@@ -152,7 +151,7 @@ request_max_retries = 5
 2. 点击"环境变量"按钮
 3. 在"用户变量"中点击"新建"，添加以下变量：
 
-**变量名：** `OPENAI_API_KEY`
+**变量名：** `TOKENOPS_API_KEY`
 **变量值：** `ak-xxxxxxxxxxxxxxxx` （替换为您的实际 API Key）
 
 > **重要提醒：** 设置完环境变量后，请关闭并重新打开 PowerShell 或 CMD，确保环境变量生效。
@@ -160,7 +159,7 @@ request_max_retries = 5
 ##### 方式二：通过 PowerShell 临时设置
 
 ```powershell
-$env:OPENAI_API_KEY = "ak-xxxxxxxxxxxxxxxx"
+$env:TOKENOPS_API_KEY = "ak-xxxxxxxxxxxxxxxx"
 ```
 
 ##### 验证环境变量设置
@@ -168,13 +167,13 @@ $env:OPENAI_API_KEY = "ak-xxxxxxxxxxxxxxxx"
 在 PowerShell 中运行以下命令验证：
 
 ```powershell
-echo $env:OPENAI_API_KEY
+Test-Path Env:TOKENOPS_API_KEY
 ```
 
 在 CMD 中验证：
 
 ```cmd
-echo %OPENAI_API_KEY%
+if defined TOKENOPS_API_KEY echo 已设置
 ```
 
 #### 步骤五：开始使用
@@ -190,7 +189,7 @@ codex
 | 配置项 | 说明 |
 |--------|------|
 | `model` | 使用的模型名称，如 `gpt-5-2025-08-07` |
-| `model_provider` | 模型提供商标识，设置为 `azure` |
+| `model_provider` | 此配置中的提供商标识 `tokenops` |
 | `base_url` | API 接入点地址 |
 | `env_key` | 存储 API Key 的环境变量名称 |
 | `wire_api` | API 协议类型，设置为 `responses` |
@@ -210,17 +209,4 @@ codex "帮我创建一个 hello world 程序"
 codex --help
 ```
 
-### 开始使用
-
-恭喜您！所有配置都已完成。Codex CLI 会启动一个交互式会话，您可以直接开始提问和交互。由于我们已经配置好了 API 接入点和 Key，它现在完全通过 TokenOPS.AI 平台运行。
-
-在项目目录中使用 Codex CLI：
-
-```bash
-# 进入您的项目目录
-cd /path/to/your/project
-# 启动 Codex CLI
-codex
-```
-
-尽情享受由 TokenOPS.AI 驱动的强大编码体验吧！
+</Accordion>

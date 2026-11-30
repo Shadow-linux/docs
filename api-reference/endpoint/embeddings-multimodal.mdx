@@ -1,0 +1,20 @@
+---
+title: "多模态向量"
+openapi: "POST /v1/embeddings/multimodal"
+---
+
+用同一个模型和相同维度生成文本检索向量、图片向量或图文融合向量。用请求头 `Authorization: Bearer <API_KEY>` 传入平台模型 Key。`model` 填当前租户已映射到通义 `tongyi-embedding-vision-plus-2026-03-06` 的公开模型名称。
+
+```json
+{
+  "model": "<MULTIMODAL_EMBEDDING_MODEL>",
+  "input": [{"type": "text", "text": "蓝色帆布背包"}],
+  "dimensions": 64
+}
+```
+
+`input` 可包含一项文本、一项图片，或各一项。文本最多 1,024 个 UTF-8 字节。图片项使用 `{"type":"image_url","image_url":{"url":"data:image/png;base64,..."}}`，将省略号替换为静态 PNG 的完整 Base64。图片最多 1,048,576 像素，整个 JSON 请求最多 1 MiB。外部图片地址和控制台文件链接均不接受。
+
+`dimensions` 可选 64、128、256、512、1024 或 1152，默认为 1152。编码为 `float`。成功响应的 `data` 是单个对象，从 `data.embedding` 读取向量。`usage.prompt_tokens_details` 分别列出文本和图片 token，两项之和按受理时的人民币输入价结算。用量缺失或矛盾时接口返回 502，保留预留等待核对。
+
+每次新调用可指定唯一的 `Idempotency-Key`。重试已受理的原请求时沿用同一模型 Key、幂等键和请求体；收到 409 时，用响应头 `X-Request-Id` 核对原调用。

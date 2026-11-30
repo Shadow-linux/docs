@@ -1,26 +1,25 @@
 ---
-title: "错误码"
-description: ""
+title: "模型 API 错误码"
+description: "按 HTTP 状态、网关错误和调用号排查模型请求"
 sidebarTitle: "错误码"
 icon: "book"
-# tag: "NEW"
 ---
 
-### 错误码
+以下是调用模型时常见的 HTTP 响应。表中的字符串取自 Chat Completions 的 `error.code`。Gemini 原生接口的 `error.code` 是 HTTP 状态数值，同时返回 `error.status` 和 `error.message`。
 
-|HTTP错误码|错误类型|错误码|错误信息|含义|
-|:---|:---|:---|:---|:---|
-|400|BadRequest|2001|具体的错误信息|LLM宽泛的错误，未具体分类的错误|
-|424|FailedDependency|2002|具体的错误信息|下游模型不可用 5xx|
-|424|FailedDependency|2003|具体的错误信息|下游模型超时|
-|400|BadRequest|2004|具体的错误信息|模型参数错误|
-|400|BadRequest|2005|具体的错误信息|请求参数解析失败|
-|424|FailedDependency|2006|具体的错误信息|响应解析失败|
-|429|TooManyRequests|2007|具体的错误信息|模型RPM限制达到|
-|429|TooManyRequests|2008|具体的错误信息|模型TPM限制达到|
-|401|Unauthorized|2101|The API key in the request is missing or invalid|请求携带的 API Key 校验未通过|
-|403|Forbidden|2102|you do not have access to the requested model|没有权限访问模型|
-|403|Forbidden|2103|your account has an overdue balance|当前账号欠费|
-|400|BadRequest|2104|specified model is not found|模型不存在|
-|500|InternalServerError|2105|internal server error|内部错误，联系tokenops|
-|499|ClientClosedRequest|2106|client closed request|客户端取消|
+| HTTP | 网关错误示例 | 如何处理 |
+|---|---|---|
+| 400 | `invalid_text_chat_request`、`output_limit_exceeds_model_window` | 检查消息格式和模型允许的输出长度。 |
+| 401 | `invalid_api_key` | 检查请求携带的模型 API Key 及其启用状态。 |
+| 402 | `wallet_unavailable` | 检查成员钱包是否已开通、可用资金是否足以覆盖本次预留。可以使用已有可用授信。充值余额已欠款时须先补足。微信或支付宝充值到账后，再发起新的调用。 |
+| 404 | `model_unavailable` | 在模型广场核对当前成员可用的模型名和接口。 |
+| 409 | `request_already_submitted`、`idempotency_key_conflict` | 前者表示已有调用记录，按原调用号查账。后者表示这个幂等键已用于不同内容，先核对原请求。 |
+| 422 | `model_billing_unavailable` | 当前模型配置无法为该请求计费，请管理员核对模型与已发布的价格。 |
+| 429 | `key_quota_exceeded` | 在控制台查看这把 Key 的累计及周期限额、已用额和在途预留。 |
+| 429 | `upstream_rate_limited` | 供应商限流。降低调用频率，稍后再发起调用。 |
+| 503 | `billing_admission_unavailable` | 账务服务暂时无法确认准入结果。若有调用号，先核对原调用。 |
+| 504 | `upstream_timeout` | 供应商超时，生成结果可能尚未确认。用原调用号核对预留和结算。 |
+
+如果响应含有 `X-Request-Id`，请保存该平台调用号。SSE 已返回首帧后如遇断流，也请保留响应头中的调用号。成员可用本人控制台令牌请求 `GET /v1/billing/calls/{call_id}` 查询已登记的账务记录。
+
+各入口的请求限制和响应状态见[对话接口](/api-reference/endpoint/chatcompletions)和[API Key 额度说明](/userguide/api-key-period-quota)。

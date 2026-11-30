@@ -21,6 +21,7 @@
                 "pages": [
                   "userguide/introduction",
               "userguide/quckstart",
+                  "userguide/member-files",
                   {
                     "group": "AI客户端使用",
                     "pages": [
@@ -33,6 +34,10 @@
                     ]
                   }
                 ]
+              },
+              {
+                "group": "账户与账务",
+                "pages": ["userguide/manual-recharges", "userguide/credit-adjustments", "userguide/api-key-period-quota", "userguide/finance-report-downloads"]
               }
             ]
           },
@@ -45,6 +50,7 @@
                   {
                     "group": "OpenAI接口",
                     "pages": [
+                      "api-reference/endpoint/models",
                       "api-reference/endpoint/chatcompletions",
                       "api-reference/endpoint/responses",
                       {
@@ -59,10 +65,17 @@
                         "pages": [
                           "api-reference/endpoint/videos-generations",
                           "api-reference/endpoint/videos-status",
-                          "api-reference/endpoint/videos-content",
-                          "api-reference/endpoint/videos-remix"
+                          "api-reference/endpoint/videos-content"
                         ]
                       }
+                    ]
+                  },
+                  {
+                    "group": "向量与重排",
+                    "pages": [
+                      "api-reference/endpoint/embeddings",
+                      "api-reference/endpoint/embeddings-multimodal",
+                      "api-reference/endpoint/rerank"
                     ]
                   },
                   {
@@ -75,20 +88,7 @@
                     "group": "Gemini接口",
                     "pages": [
                       "api-reference/endpoint/generateContent",
-                      "api-reference/endpoint/streamGenerateContent",
-                      {
-                        "group": "视频生成",
-                        "pages": [
-                          "api-reference/endpoint/predictLongRunning",
-                          "api-reference/endpoint/getGenerateVideosOperation"
-                        ]
-                      }
-                    ]
-                  },
-                  {
-                    "group": "File API",
-                    "pages": [
-                      "api-reference/endpoint/files-upload-url"
+                      "api-reference/endpoint/streamGenerateContent"
                     ]
                   }
                 ]
@@ -101,6 +101,7 @@
                     "pages": [
                       "api-reference/examples/basic/openai-basic",
                       "api-reference/examples/basic/claude-basic",
+                      "api-reference/examples/structured/claude-structured",
                       "api-reference/examples/basic/gemini-basic"
                     ]
                   },
@@ -108,11 +109,7 @@
                     "group": "Responses API",
                     "pages": [
                       "api-reference/examples/basic/responses-basic",
-                      "api-reference/examples/thinking/responses-thinking",
-                      "api-reference/examples/structured/responses-structured",
-                      "api-reference/examples/tools/responses-tools",
-                      "api-reference/examples/streaming/responses-streaming",
-                      "api-reference/examples/mcp/responses-mcp"
+                      "api-reference/examples/streaming/responses-streaming"
                     ]
                   },
                   {
@@ -121,30 +118,6 @@
                       "api-reference/examples/streaming/openai-streaming",
                       "api-reference/examples/streaming/claude-streaming",
                       "api-reference/examples/streaming/gemini-streaming"
-                    ]
-                  },
-                  {
-                    "group": "结构化输出",
-                    "pages": [
-                      "api-reference/examples/structured/openai-structured",
-                      "api-reference/examples/structured/claude-structured",
-                      "api-reference/examples/structured/gemini-structured"
-                    ]
-                  },
-                  {
-                    "group": "思考模式",
-                    "pages": [
-                      "api-reference/examples/thinking/openai-thinking",
-                      "api-reference/examples/thinking/claude-thinking",
-                      "api-reference/examples/thinking/gemini-thinking"
-                    ]
-                  },
-                  {
-                    "group": "工具调用",
-                    "pages": [
-                      "api-reference/examples/tools/openai-tools",
-                      "api-reference/examples/tools/claude-tools",
-                      "api-reference/examples/tools/gemini-tools"
                     ]
                   },
                   {
@@ -161,34 +134,11 @@
                   {
                     "group": "视频生成",
                     "pages": [
-                      "api-reference/examples/videos/openai-sora2",
-                      "api-reference/examples/videos/google-veo3",
-                      "api-reference/examples/videos/jimeng",
                       "api-reference/examples/videos/qwen",
                       "api-reference/examples/videos/doubao-seedance",
-                      "api-reference/examples/videos/hailuo",
                       "api-reference/examples/videos/kling"
                     ]
-                  },
-                  {
-                    "group": "多模态对话",
-                    "pages": [
-                      "api-reference/examples/multimodal/openai-vision",
-                      "api-reference/examples/multimodal/claude-vision",
-                      "api-reference/examples/multimodal/gemini-vision"
-                    ]
                   }
-                ]
-              }
-            ]
-          },
-          {
-            "tab": "协议兼容",
-            "groups": [
-              {
-                "group": "协议转换",
-                "pages": [
-                  "api-reference/proto_trans/openai"
                 ]
               }
             ]

@@ -1,3 +1,12 @@
+---
+title: "协议转换（历史）"
+description: "旧平台的协议转换规则及当前文本接口。"
+---
+
+当前平台通过各自的公开入口接收文本请求。PDF、图片、音频和视频不能作为这些对话接口的输入。调用前请以当前接口的请求字段和已发布模型为准。[Chat Completions](/api-reference/endpoint/chatcompletions) · [Claude Messages](/api-reference/endpoint/messages) · [Gemini GenerateContent](/api-reference/endpoint/generateContent)
+
+<Accordion title="旧平台转换表及调用示例（历史）">
+
 # 协议转换
 
 TokenOPS.AI 提供了OpenAI协议的兼容层，使您能够使用OpenAI SDK来测试Claude和Gemini模型。通过少量代码更改，您可以快速评估不同模型的能力。
@@ -195,3 +204,5 @@ response = client.chat.completions.create(
 ---
 
 如遇到任何兼容性问题，请联系技术支持。
+
+</Accordion>

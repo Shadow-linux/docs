@@ -3,6 +3,11 @@ title: 'generateContent'
 openapi: 'POST /v1beta/models/{model}:generateContent'
 ---
 
+## 全新部署的文本入口
+
+将平台模型 Key 放入请求头 `x-goog-api-key: <API_KEY>` 或 `Authorization: Bearer <API_KEY>`，通过模型路径选择公开模型。提交 `contents[].parts[].text`，可用 `generationConfig.maxOutputTokens` 限制生成。当前开放单候选纯文本。模型映射到 Vertex AI 时，平台负责服务账号授权，调用方沿用同一个平台 Key 和请求格式。授权暂不可用时返回 503，本次不预留费用，可用原幂等键重试。
+
+
 `model` 接受完整 TokenOps 模型名称，例如 `gemini-3.1-pro-preview` 或
 `google/gemini-3.1-pro-preview`。`/` 是模型标识的一部分，官方 Google GenAI SDK
 客户端可直接传入完整名称，无需删除、替换或编码斜杠。

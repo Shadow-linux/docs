@@ -1,4 +1,19 @@
 ---
 title: '/v1/images/edits'
 openapi: 'POST /v1/images/edits'
---- 
+---
+
+用方舟 Seedream 5.0 Flash 编辑一张静态 PNG。将 `MODEL` 设为当前租户已发布的对应模型名称，`GATEWAY` 为平台 API 地址，`API_KEY` 为有权调用该模型的成员 API Key。为本次编辑运行一次 `REQUEST_ID=$(uuidgen)`，重试时保留原值。
+
+```bash
+set -o pipefail
+curl --fail "$GATEWAY/v1/images/edits" \
+  -H "Authorization: Bearer $API_KEY" -H "Idempotency-Key: $REQUEST_ID" \
+  --form-string "model=$MODEL" --form-string "prompt=把蓝色背景改成浅绿色" \
+  --form 'image=@reference.png;type=image/png' |
+  python3 -c 'import base64,json,pathlib,sys; item=json.load(sys.stdin)["data"][0]; pathlib.Path("edited.png").write_bytes(base64.b64decode(item["b64_json"],validate=True))'
+```
+
+参考图每边至少 15 像素，总面积最多 1,048,576 像素，长短边之比最多 16。请求体连同表单字段最多 1 MiB。也可用 JSON 提交，`image` 为仅含一条 `data:image/png;base64,...` 的数组。远程链接、遮罩及多张参考图均不受支持。
+
+`size` 可选 `1024x1024`、`1024x1536`、`1536x1024` 或 `2048x2048`，省略或选 `auto` 均输出 1024 方图。平台按一张图预留，按验证后的单张 PNG 和受理时的人民币单价结算，输入参考图免费。重试同一笔编辑时保留原 `Idempotency-Key` 和相同参数；已受理的调用返回 409，响应头 `X-Request-Id` 给出原调用号。

@@ -1,9 +1,46 @@
 ---
 title: '异步图片生成'
-description: '提交即返回 task_id、轮询拿结果的异步生图接口，统一覆盖 OpenAI（gpt-image 系列）与 Gemini（nano-banana 系列）模型，按"生成成功"后扣费'
+description: '用成员 API Key 提交文生图任务，查询进度并下载私有 PNG。'
 ---
 
 # 异步图片生成
+
+## 全新部署
+
+用当前租户发布的图片模型名称填写 `MODEL`。以下模型都接受纯文本提示词，并按实际核实的交付张数结算。为本次生成运行一次 `REQUEST_ID=$(uuidgen)`，超时重试时复用它。
+
+| 模型绑定 | 单次张数 | 输出规格 |
+| --- | --- | --- |
+| 即梦 4.6 | 1 | 1024×1024；提示词最多 800 个字符 |
+| 万相 2.6 | 1–4 | 默认 1280×1280，可指定 `1696x960` 等尺寸；提示词最多 2,100 个字符 |
+| 七牛 Kling V2（`kling-v2`） | 1–4 | 方图，`size` 和 `quality` 可省略或选 `auto`；提示词最多 2,500 个字符 |
+| 腾讯云点播（`OG/image2_low`） | 1–4 | 1024×1024，低质量；`quality` 可省略或选 `auto`、`low` |
+| 出海匠（`gpt-image-2`） | 1 | 1024×1024，`quality` 可省略或选 `auto`；提示词最多 5,000 个字符 |
+
+```bash
+curl -sS -i "$GATEWAY/v1/images/generations/async" \
+  -H "Authorization: Bearer $API_KEY" -H "Idempotency-Key: $REQUEST_ID" \
+  -H 'Content-Type: application/json' \
+  -d "$(jq -n --arg model "$MODEL" '{model:$model,prompt:"一棵雨后的银杏树",n:1}')"
+```
+
+收到 202 后，从响应取 `id` 并设为 `CALL_ID`。重复提交会返回 409，响应头 `X-Request-Id` 给出原调用号。
+
+```bash
+curl -fsS -H "Authorization: Bearer $API_KEY" "$GATEWAY/v1/images/generations/$CALL_ID"
+```
+
+`queued` 或 `in_progress` 表示稍后可再查。`failed` 表示失败；`review` 表示平台需核对供应商费用。只有 `completed` 提供下载地址。将 `PLATFORM` 设为平台 API 地址；使用统一域名时它与 `GATEWAY` 相同。
+
+```bash
+curl -fsS -H "Authorization: Bearer $API_KEY" \
+  "$PLATFORM/v1/images/tasks/$CALL_ID/files/0" -o image.png
+```
+
+万相多图请求可以传 `n: 3` 和 `size: "1696x960"`。提交时按申请张数预留。生成完成后，使用冻结的单价按核实的实交张数结算。查询响应中的 `generate_image` 表示实交张数，`data[].url` 给出每张 PNG 的下载路径。下载需使用原 API Key，链接在提交后 24 小时到期。供应商受理后如遇连接中断，平台用已保存的任务号找回结果；若供应商提交回执本身丢失，原调用进入费用核对。
+
+<Accordion title="旧部署的模型、字段和示例（历史）">
+
 
 生图通常需要保活一条 HTTP 长连接等待数十秒。一旦客户端与服务之间网络中断，客户端就拿不到结果——而图片其实已经生成、费用也已产生。**异步接口把"生成"与"取结果"解耦**：提交后立即返回 `task_id`，由平台在后台代为完成生成、并把结果转存对象存储；你随后用 `task_id` 轮询即可。
 
@@ -317,3 +354,5 @@ Gemini 生图的输出按 modality 精确拆分，便于区分计费：
 - 任务 `task_id` 与计费订单号对齐，排查问题时可直接用它检索。
 - 平台对上游限流 / 瞬时不可用等可重试错误会**自动指数退避重试**，无需业务侧重复提交。
 </Tip>
+
+</Accordion>

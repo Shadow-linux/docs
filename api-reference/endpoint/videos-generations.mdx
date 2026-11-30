@@ -1,4 +1,25 @@
 ---
 title: '/v1/videos'
 openapi: 'POST /v1/videos'
---- 
+---
+
+提交一个异步文生视频任务。请求体为 JSON，`model` 填本租户已发布的模型名称，`prompt` 为 1 至 1,500 个字符的非空白文本。两个模型均生成单个 1280×720 横屏 MP4，`size` 可省略，`seconds` 默认 5 秒。
+
+| 已发布模型对应的供应商规格 | 可申请时长 | 钱包结算依据 |
+| --- | --- | --- |
+| 万相 2.6 文生视频 | 2–15 个整秒 | 按申请秒数预留，按已验证的成片秒数结算 |
+| 方舟 Seedance 2.5 标准版 | 4–30 个整秒 | 固定无声、24 fps。按申请秒数估算 token 预留，按成功回执的实际输出视频 token 和受理时的人民币单价结算 |
+
+方舟的估算是每秒 21,600 个 token。例如按 70 元/百万 token 发布，申请 5 秒会预留 7.56 元。实际用量超过预留时，任务进入 `review`，可用原任务号跟踪核对结果。方舟的分辨率、比例、时长和帧数由网关设置，提示词中请勿加入对应的方舟参数标志。
+
+方舟按总帧数除以 24 并向下取整来报告成片秒数。例如 133 帧的成片约长 5.54 秒，任务显示 5 秒。钱包金额取决于该任务的实际输出 token。[方舟视频时长说明](https://docs.volcengine.com/docs/ark/create-video-generation-task-api?lang=zh)
+
+```bash
+REQUEST_ID=$(uuidgen)
+curl -sS -i "https://api.tokenops.ai/v1/videos" \
+  -H "Authorization: Bearer $API_KEY" -H "Idempotency-Key: $REQUEST_ID" \
+  -H 'Content-Type: application/json' \
+  -d "$(jq -n --arg model "$MODEL" '{model:$model, prompt:"海面上的第一缕日光", seconds:5}')"
+```
+
+受理成功返回 202，响应体为 `{"id":"<平台任务号>","status":"queued"}`，`Location` 响应头指向状态接口。为一次生成保存同一个 `Idempotency-Key`。连接中断后，用原 API Key、原幂等键和原请求体重试。已受理的相同请求返回 409 和 `request_already_submitted`，可用响应头 `X-Request-Id` 查询原任务。同一幂等键更改请求体会返回 409 和 `idempotency_key_conflict`。

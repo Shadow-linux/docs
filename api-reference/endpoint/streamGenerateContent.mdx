@@ -3,5 +3,11 @@ title: 'streamGenerateContent'
 openapi: 'POST /v1beta/models/{model}:streamGenerateContent'
 ---
 
+## 全新部署的文本入口
+
+在本接口使用 `?alt=sse`，将平台模型 Key 放入请求头 `x-goog-api-key: <API_KEY>` 或 `Authorization: Bearer <API_KEY>`。用 `contents[].parts[].text` 提交文本，请逐条读取 SSE 的 `data`。最终候选与用量在网关保存调用证据后交付。
+
+映射到 Vertex AI 的模型沿用同一流式接口。若首帧送出后连接中断，使用相同的 `Idempotency-Key` 重试可取得原调用号；网关只提交一次生成。缺少有效终态用量的调用进入账务核对。
+
 `model` 接受完整 TokenOps 模型名称，包括 `google/gemini-3.1-pro-preview` 这类带 `/`
 的名称。官方 Google GenAI SDK 可直接使用该名称，无需 URL 或响应适配。

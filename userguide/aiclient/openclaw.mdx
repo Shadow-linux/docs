@@ -1,10 +1,10 @@
 ---
-title: "OpenClaw 配置指南"
+title: "OpenClaw 的模型协议选择"
 ---
 
-OpenClaw 是一个功能强大的 AI 助手平台，支持多种模型提供商接入。本文档介绍如何在 OpenClaw 中配置 TokenOPS.AI 平台的模型。
+使用当前租户发布的模型名，并按该模型的入口选择文本协议。OpenAI 兼容模型使用 Chat Completions 或 Responses，Claude 使用 Messages，Gemini 使用 GenerateContent。向这些接口提交的对话内容应为文本。图片输入、工具定义和工具执行结果超出当前范围。[Chat Completions](/api-reference/endpoint/chatcompletions) · [Responses](/api-reference/endpoint/responses) · [Messages](/api-reference/endpoint/messages) · [GenerateContent](/api-reference/endpoint/generateContent)
 
-> 适用于 Windows / macOS / Linux
+<Accordion title="旧版 OpenClaw 配置步骤（历史参考）">
 
 ### 一、安装 OpenClaw
 
@@ -186,3 +186,5 @@ openclaw logs
 - [TokenOPS.AI 平台](https://www.tokenops.ai)
 - [OpenClaw 官方文档](https://docs.openclaw.ai)
 - [模型广场](https://www.tokenops.ai/model-square)
+
+</Accordion>

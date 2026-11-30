@@ -9,7 +9,7 @@ Responses API 是一个统一的模型推理接口，支持多种AI模型的对�
 
 ## 快速开始
 
-只需要替换 `<API-KEY>` 为你的实际API密钥即可运行。
+运行示例前，将 API 域名替换为本环境入口，填入平台签发的模型 Key，并使用当前租户已发布的模型名称。
 
 <CodeGroup>
 
@@ -443,9 +443,9 @@ if ($response) {
 
 </CodeGroup>
 
-## 多模态输入支持
+## 消息输入
 
-Responses API 支持多种输入格式，包括文本、图像和文件：
+当前平台的 Responses 接收文本内容。图像、PDF、音频和视频不能作为 Responses 消息输入。
 
 ### 消息列表输入
 ```javascript
@@ -461,7 +461,7 @@ const response = await client.responses.create({
 });
 ```
 
-### 多模态输入（文本+图像）
+<Accordion title="旧部署的图像消息示例（历史）">
 ```javascript
 const response = await client.responses.create({
     model: "gpt-5-2025-08-07",
@@ -483,6 +483,8 @@ const response = await client.responses.create({
     ]
 });
 ```
+
+</Accordion>
 
 ## 参数说明
 

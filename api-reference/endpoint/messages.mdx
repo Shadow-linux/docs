@@ -1,4 +1,40 @@
 ---
 title: '/v1/messages'
 openapi: 'POST /v1/messages'
---- 
+---
+
+## 全新部署的文本入口
+
+将平台模型 Key 放入请求头 `x-api-key: <API_KEY>` 或 `Authorization: Bearer <API_KEY>`。请求包含 `model`、纯文本 `messages` 和正数 `max_tokens`，可提交 `system`。设置 `stream:true` 后按原生 Messages 事件接收增量。显式版本头支持 `2026-10-21` 和 `2023-06-01`。请求使用 `2026-10-21` 时，网关拒绝 `temperature`、`top_p` 和 `top_k`。
+
+模型映射到 AWS Bedrock 时，客户端仍使用同一平台 Key、Messages 请求和 SSE 事件，AWS 签名由网关完成。流中断后，使用同一 `Idempotency-Key` 重试会返回原调用号，避免再次生成。
+
+## Claude 提示词缓存
+
+采用 `claude-text-token` 计价模板并直连 Anthropic 的模型支持以下用法。使用原有计价模板的路由（包括 AWS Bedrock）会拒绝带 `cache_control` 的请求。
+
+- 在请求顶层设置 `cache_control`，自动选择最后一个可缓存的内容块。
+- 在 `system` 或 `messages[].content` 的纯文本块上设置 `cache_control`，显式标记复用前缀的末尾。
+
+缓存控制对象的 `type` 为 `ephemeral`。`ttl` 取 `5m` 或 `1h`，省略时默认 `5m`。请求最多使用 4 个缓存断点，1 小时断点须先于 5 分钟断点。是否命中取决于上游模型的最短缓存输入长度和请求前缀是否一致。 [Anthropic 缓存说明](https://platform.claude.com/docs/en/build-with-claude/prompt-caching)
+
+```json
+{
+  "model": "<已发布的 Claude 模型>",
+  "max_tokens": 128,
+  "system": [
+    {
+      "type": "text",
+      "text": "<两次请求共享的较长上下文>",
+      "cache_control": {"type": "ephemeral", "ttl": "1h"}
+    }
+  ],
+  "messages": [{"role": "user", "content": "请总结这段上下文。"}]
+}
+```
+
+## 用量与单次账单
+
+原生 `usage` 根据上游回执报告普通输入、输出、缓存读取和缓存写入总量。`usage.cache_creation` 提供两档写入量，字段为 `ephemeral_5m_input_tokens` 和 `ephemeral_1h_input_tokens`。OpenAI Chat 转换响应的 `prompt_tokens` 含普通输入及缓存读写。上游报告缓存读取量时，回包还提供 `prompt_tokens_details.cached_tokens`。
+
+调用结算后，付款成员可使用控制台令牌和响应头 `X-Request-Id`，在控制台入口通过 `GET /v1/billing/calls/{call_id}` 查询。Claude 分项账单的 `items` 列出普通输入、输出、缓存读、5 分钟写入及 1 小时写入的数量、计价步长、单价和未取整金额。`final_amount` 是钱包实扣。金额字段以 10⁻¹⁰ CNY 为单位。

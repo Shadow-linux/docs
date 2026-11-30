@@ -3,7 +3,34 @@ title: '/v1/responses'
 openapi: 'POST /v1/responses'
 ---
 
-## 使用 previous_response_id 续聊
+## 全新部署的文本入口
+
+新运行时支持同步和流式文本生成。通过请求头 `Authorization: Bearer <API_KEY>` 传入平台模型 Key。默认以 `store:false` 请求上游。如果下一轮需要引用当前回答，在当前请求中设置 `store:true`。
+
+```json
+{"model":"你的平台模型","input":"我选择蓝色。","store":true}
+```
+
+从成功响应中取平台 `id`，流式取最后一个 `response.completed` 事件的 `response.id`。使用相同的 Key 和模型提交下一轮，每轮使用新的幂等键：
+
+```json
+{"model":"你的平台模型","input":"我选了哪种颜色？","previous_response_id":"<上一轮返回的平台 ID>","store":true}
+```
+
+平台仅在上游确认存储并完成生成后建立一小时的路由绑定，读取不会续期。不同网关副本都能把下一轮送回原账号。省略本轮的 `store` 仍能引用上一轮。当前支持单候选纯文本。
+
+| HTTP | 错误码 | 原因 |
+|---|---|---|
+| 400 | `invalid_value` | `previous_response_id` 格式错误。 |
+| 400 | `previous_response_not_found` | 绑定已过期、未建立，或当前 Key、模型与原请求不同。 |
+| 503 | `previous_response_account_unavailable` | 原账号、映射或凭据不可用。 |
+| 503 | `previous_response_lookup_unavailable` | 路由查询暂时失败。恢复后用本轮原幂等键重试。 |
+
+上述错误均在调用上游和预留资金前返回。上游已生成但平台写绑定失败时，仍交付当轮结果并按用量计费。此时上游返回的 `store:true` 无法保证下一轮可接续。供应商自行管理其保存的上下文。一小时仅指平台路由绑定的有效期。
+
+切换缓存主节点时，尚未复制的续聊关联可能丢失。若恢复后持续返回 `previous_response_not_found`，先核对 API Key、模型和有效期。确认关联已丢失时，可携带所需历史发起一次新请求。上一轮的调用记录和账单仍可按原调用号查询。
+
+## 旧 Router 的续聊规则
 
 从 Router v1.7.2 起，平台在成功完成的非流式响应或流式 `response.completed`
 事件中记录 `response.id` 对应的上游账号。下一轮可使用：

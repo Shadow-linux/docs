@@ -2,3 +2,17 @@
 title: '/v1/chat/completions'
 openapi: 'POST /v1/chat/completions'
 ---
+
+## 全新部署的文本入口
+
+新部署的 `model-gateway` 在本地受控 HTTPS 上游开放单候选文本调用。支持 OpenAI、Azure OpenAI、豆包方舟、通义千问、MiniMax 和 OpenAI 兼容服务。使用个人或项目 API Key，`model` 填已发布且对当前成员可见的模型名。返回头 `X-Request-Id` 是该次调用的平台编号。
+
+管理员也可以为已发布模型启用 `chat-anthropic-text-v1`，将此入口的文本调用交给固定的 Anthropic Messages 目标，可选 Anthropic 直连或 AWS Bedrock 上的 Claude。转换路线默认关闭。该路线支持一条可选的前置 `system`、`user` 与 `assistant` 纯文本消息、单候选、输出上限、同步 JSON 和 SSE。命名消息、生成调参、停止序列、工具、结构化输出和多模态输入超出这条路线的能力。用量明细中，缓存读取包含在 `prompt_tokens` 内。有实测用量且请求 `include_usage` 时，最后一个 JSON 帧使用空 `choices` 单列用量，随后返回 `[DONE]`。
+
+Bedrock 路线的客户端仍使用 TokenOps API Key。网关使用已绑定账号的 SigV4 签名调用 Bedrock，并按 Messages 原生用量结算。Bedrock 调用指标用于一致性核对。原生用量缺失或指标冲突时保留预留，等待核对。
+
+普通 JSON 请求可省略 `stream`。流式请求使用 `stream: true`，需要最终用量帧时同时提供 `stream_options: {"include_usage": true}`。流中途失败会结束传输，客户端以 `[DONE]` 判断正常完成。用量缺失时应保留“未知”状态。Azure 流式审核可能在部分文本送达后返回 `finish_reason: "content_filter"`，客户端可据此撤下已显示的部分文本，并将调用标为被过滤。Azure 返回 400 且收费情况待核对时，可用平台调用号查询预留。
+
+需要安全重试时提供 `Idempotency-Key`。重复提交返回 409 和原平台调用号。重新生成时使用新键。
+
+基础文本调用先预留钱包资金和 Key 额度，取得实测用量后按调用时的价格结算。可用 `max_completion_tokens` 指定输出上限，减少预留。Key 额度不足返回 429，钱包资金不足返回 402。登录后用控制台令牌查询 `GET /v1/billing/calls/{call_id}`，可以核对实扣金额、用量和到账退款。生成结果未知时保留预留，凭供应商回执核对。

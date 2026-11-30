@@ -1,7 +1,11 @@
 ---
-title: '千问图片生成示例'
-description: '使用千问 API 进行图片生成和编辑的完整示例代码'
+title: '千问文生图'
+description: '通过平台的图片接口提交文本并取得 PNG。'
 ---
+
+Qwen-Image 2.0 系列支持从纯文本同步生成 PNG，响应在 `data[].b64_json` 返回成图。万相 2.6 的文生图使用异步接口，受理后凭任务号取图。[同步文生图示例](/api-reference/endpoint/images-generations) · [异步提交、查询与下载](/api-reference/examples/images/async-image)
+
+<Accordion title="旧平台接口与完整示例（历史）">
 
 # 千问图片生成示例
 
@@ -308,3 +312,5 @@ curl -X POST "https://api.tokenops.ai/v1/images/edits" \
   }
 }
 ```
+
+</Accordion>

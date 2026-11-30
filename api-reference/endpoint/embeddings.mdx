@@ -1,0 +1,20 @@
+---
+title: "文本向量"
+openapi: "POST /v1/embeddings"
+---
+
+将一段或多段文本转换为向量。用请求头 `Authorization: Bearer <API_KEY>` 传入平台模型 Key，将 `model` 替换成当前租户已启用的文本向量模型名称。
+
+```json
+{
+  "model": "<EMBEDDING_MODEL>",
+  "input": ["如何申请退款？", "退款将在三个工作日内到账。"],
+  "encoding_format": "float"
+}
+```
+
+`input` 接受非空字符串或非空字符串数组。模型绑定到 OpenAI、Azure OpenAI 或兼容向量接口时，也可提交单个 token ID 序列或一批序列，每条均须在模型上下文窗口内。`encoding_format` 默认 `float`，也可选 `base64`。成功响应的 `data` 是数组，`data[].index` 对应原输入，`data[].embedding` 是该条向量。
+
+平台按模型上下文窗口和输入条数预留，最终按已核实的输入 token 与受理时的人民币价格结算。若结果完整但用量缺失或矛盾，响应仍可返回向量，省略 `usage`，该调用保留预留等待核对。
+
+每次新调用可指定唯一的 `Idempotency-Key`。同一模型 Key 重试已受理请求时沿用原键和请求体；收到 409 时，保留响应头 `X-Request-Id` 核对原调用。省略幂等键会创建独立调用。

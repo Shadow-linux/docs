@@ -1,7 +1,11 @@
 ---
-title: '即梦图片生成示例'
-description: '使用即梦 API 进行图片生成的完整示例代码'
+title: '即梦 4.6 异步文生图'
+description: '用文本提交即梦任务并从平台获取生成的 PNG。'
 ---
+
+向 `POST /v1/images/generations/async` 提交当前租户发布的即梦 4.6 模型名和纯文本提示词，每次生成一张 1024×1024 PNG。收到 202 后，用原模型 Key 查询状态，完成后从返回的地址下载。[完整提交、轮询和下载示例](/api-reference/examples/images/async-image)
+
+<Accordion title="旧平台接口与完整示例（历史）">
 
 # 即梦图片生成示例
 
@@ -390,3 +394,5 @@ if __name__ == "__main__":
 - 通过 `optimize_prompt_options.enable` 参数可控制是否启用
 - 开启后会自动优化用户输入的提示词，生成更好的图片
 </Info>
+
+</Accordion>
