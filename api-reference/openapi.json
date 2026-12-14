@@ -167,7 +167,7 @@
           "Chat"
         ],
         "summary": "创建聊天完成",
-        "description": "按已发布模型生成单候选文本。开启 stream 时返回 SSE。正常文本结果缺少可核对的用量时，账务进入核对。若模型配置显式转换至 Anthropic Messages，该路线只接受纯文本、可选的一条前置 system、user 和 assistant、输出上限及 SSE 用量选项。采样、停止序列、命名消息及其他超出转换契约的输入会被拒绝。",
+        "description": "按已发布模型生成单候选文本或标准函数工具调用，客户端请求与响应保持Chat协议。工具由客户端执行，TokenOps不执行工具。原生Chat保留普通消息/text扩展，并从发送副本清理已识别客户端追踪字段；原始字段参与幂等摘要。显式输出上限优先，仅部署启用并精确命中的客户端策略可补规则缺省值（WorkBuddy方案为512）及有界准入，不改变其他协议或未命中客户端。开启stream返回SSE；用量缺失/异常仍进入账务核对。已配置Chat→Messages路线仍只接受既有严格纯文本合同，工具及不可表达扩展在建档/预留前拒绝。多模态、legacy/custom/托管工具、未支持计价及客户端覆盖传输绑定均不开放。",
         "security": [
           {
             "bearerAuth": []
@@ -213,13 +213,13 @@
               "text/event-stream": {
                 "schema": {
                   "type": "string",
-                  "description": "逐帧发送的文本事件流。"
+                  "description": "标准Chat SSE，可包含文本和delta.tool_calls。工具按index交错，id/type/function.name可分事件到达，function.arguments和名称可分片；参数片段不要求独立JSON。stream_options.include_usage控制客户端用量帧。最后工具增量先发送，终态、用量及[DONE]经过既有持久证据/所需账务边界；tool_calls结束原因不是已结算证明。"
                 }
               }
             }
           },
           "400": {
-            "description": "请求字段、协议选项或幂等键无效。"
+            "description": "请求结构、协议选项或幂等键无效；已知未支持能力、计价/控制字段或不可表达的转换请求在资金准入前拒绝。参数错误包含受控code/param及source=gateway。"
           },
           "401": {
             "description": "模型 API Key 无效。"
@@ -231,7 +231,7 @@
             "description": "模型或兼容账号不可用。"
           },
           "408": {
-            "description": "请求读取超时。"
+            "description": "请求读取超时，或命中客户端策略后的排队等待超过请求剩余deadline（client_queue_timeout）；排队失败不创建调用或预留资金。"
           },
           "409": {
             "description": "请求已受理或幂等键冲突，请按平台调用号核对。"
@@ -243,7 +243,13 @@
             "description": "该模型的计价或受理条件不满足。"
           },
           "429": {
-            "description": "Key 配额不足或供应商限流。"
+            "description": "Key配额不足、供应商限流，或命中客户端策略的本进程等待队列已满（client_concurrency_limit）。客户端队列满在建档/资金预留前返回，与key_quota_exceeded独立；排队只约束单Gateway进程，不提供跨副本全局并发保证。",
+            "headers": {
+              "Retry-After": {
+                "schema": {"type": "integer", "minimum": 1},
+                "description": "客户端等待队列满时返回1秒；不代表网关会自动重发模型调用。"
+              }
+            }
           },
           "502": {
             "description": "供应商响应或终态用量异常。"
@@ -3478,53 +3484,7 @@
           "messages": {
             "type": "array",
             "items": {
-              "type": "object",
-              "properties": {
-                "role": {
-                  "type": "string",
-                  "enum": [
-                    "system",
-                    "developer",
-                    "user",
-                    "assistant"
-                  ]
-                },
-                "content": {
-                  "oneOf": [
-                    {
-                      "type": "string"
-                    },
-                    {
-                      "type": "array",
-                      "items": {
-                        "type": "object",
-                        "properties": {
-                          "type": {
-                            "const": "text"
-                          },
-                          "text": {
-                            "type": "string"
-                          }
-                        },
-                        "required": [
-                          "type",
-                          "text"
-                        ],
-                        "additionalProperties": false
-                      },
-                      "minItems": 1
-                    }
-                  ]
-                },
-                "name": {
-                  "type": "string"
-                }
-              },
-              "required": [
-                "role",
-                "content"
-              ],
-              "additionalProperties": false
+              "$ref": "#/components/schemas/ChatCompletionInputMessage"
             },
             "minItems": 1
           },
@@ -3560,11 +3520,20 @@
           },
           "max_tokens": {
             "type": "integer",
-            "minimum": 1
+            "minimum": 1,
+            "description": "显式合法上限优先，不被客户端缺省策略覆盖；两个上限字段不能同时出现。预算预留与实际发送使用同一有效值。"
           },
           "max_completion_tokens": {
             "type": "integer",
-            "minimum": 1
+            "minimum": 1,
+            "description": "显式合法上限优先，不被客户端缺省策略覆盖；两个上限字段不能同时出现。预算预留与实际发送使用同一有效值。"
+          },
+          "reasoning_effort": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "原生 Chat 路由保留字符串值，由上游判断支持的档位；null 按未指定处理。跨协议转换未定义映射时返回带参数名的 400。"
           },
           "frequency_penalty": {
             "type": "number",
@@ -3601,13 +3570,64 @@
             "type": "integer",
             "minimum": 0,
             "maximum": 20
+          },
+          "tools": {
+            "type": "array",
+            "maxItems": 128,
+            "items": {
+              "$ref": "#/components/schemas/ChatCompletionFunctionTool"
+            },
+            "description": "仅支持原生Chat的标准function工具；允许缺省或空数组。函数名唯一，工具由客户端执行。legacy functions/function_call、自定义工具、供应商托管工具和多模态仍未开放。"
+          },
+          "tool_choice": {
+            "oneOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "auto",
+                  "none",
+                  "required"
+                ]
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "type": {
+                    "const": "function"
+                  },
+                  "function": {
+                    "type": "object",
+                    "properties": {
+                      "name": {
+                        "type": "string",
+                        "pattern": "^[A-Za-z0-9_-]{1,64}$"
+                      }
+                    },
+                    "required": [
+                      "name"
+                    ],
+                    "additionalProperties": true
+                  }
+                },
+                "required": [
+                  "type",
+                  "function"
+                ],
+                "additionalProperties": true
+              }
+            ],
+            "description": "required要求非空tools；指定函数必须存在于本次tools中。网关不改写选择策略。"
+          },
+          "parallel_tool_calls": {
+            "type": "boolean",
+            "description": "保留原值，不强制关闭并行函数调用。"
           }
         },
         "required": [
           "model",
           "messages"
         ],
-        "additionalProperties": false,
+        "additionalProperties": true,
         "allOf": [
           {
             "not": {
@@ -3650,8 +3670,38 @@
                 }
               }
             }
+          },
+          {
+            "if": {
+              "required": [
+                "tool_choice"
+              ],
+              "properties": {
+                "tool_choice": {
+                  "anyOf": [
+                    {
+                      "const": "required"
+                    },
+                    {
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "then": {
+              "required": [
+                "tools"
+              ],
+              "properties": {
+                "tools": {
+                  "minItems": 1
+                }
+              }
+            }
           }
-        ]
+        ],
+        "description": "原生Chat支持文本及标准function工具完整往返。校验核心字段与已知能力、计价和传输边界，保留普通根/消息/text扩展；消息级agent、conversationRequestId、startsNewUserRequest、messageId、rawUsage只从上游发送副本移除，原请求仍参与幂等摘要，rawUsage永不用于计费。仅当部署启用只读客户端策略且已鉴权tenant/Key UUID/公开模型精确命中时，遗漏输出上限才使用规则缺省值（WorkBuddy方案为512），并可执行进程内有界准入；这不是全局512上限。未命中保持已有缺省，显式上限优先。工具由客户端执行。Chat→Messages转换仍仅支持既有严格文本合同，工具和不可表达扩展在建档/预留前拒绝；其他协议入口、模态、托管工具、非默认计价与服务端传输控制不随此开放。"
       },
       "CreateChatCompletionResponse": {
         "type": "object",
@@ -3687,6 +3737,21 @@
                         "string",
                         "null"
                       ]
+                    },
+                    "tool_calls": {
+                      "type": "array",
+                      "minItems": 1,
+                      "maxItems": 128,
+                      "items": {
+                        "$ref": "#/components/schemas/ChatCompletionResponseFunctionCall"
+                      },
+                      "description": "标准function工具调用；content可为null，arguments保持字符串，由客户端校验并执行。"
+                    },
+                    "refusal": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
                     }
                   },
                   "required": [
@@ -3694,14 +3759,20 @@
                   ]
                 },
                 "finish_reason": {
-                  "type": [
-                    "string",
-                    "null"
-                  ]
+                  "type": "string",
+                  "enum": [
+                    "stop",
+                    "length",
+                    "content_filter",
+                    "tool_calls"
+                  ],
+                  "description": "tool_calls表示本次生成返回工具调用，不表示工具已执行或账务已结算。"
                 }
               },
               "required": [
-                "message"
+                "index",
+                "message",
+                "finish_reason"
               ]
             },
             "minItems": 1,
@@ -3735,7 +3806,302 @@
           "id",
           "model",
           "choices"
+        ],
+        "description": "Chat入口始终返回Chat格式；仅投影受控响应字段。标准函数工具的id/type/function.name/function.arguments被保留，纯工具响应content为null；调用结果由客户端通过下一条Chat消息回传。计费依据可核对的供应商usage，缺失或异常用量仍沿用核对/占用流程。"
+      },
+      "ChatCompletionTextContent": {
+        "oneOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "object",
+              "properties": {
+                "type": {
+                  "const": "text"
+                },
+                "text": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "type",
+                "text"
+              ],
+              "additionalProperties": true,
+              "description": "保留annotations等普通text扩展；已知非文本模态、缓存/计价或平台控制语义仍受拒绝规则限制。"
+            }
+          }
         ]
+      },
+      "ChatCompletionFunctionTool": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "const": "function"
+          },
+          "function": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9_-]{1,64}$"
+              },
+              "description": {
+                "type": "string"
+              },
+              "parameters": {
+                "type": "object",
+                "additionalProperties": true,
+                "description": "JSON Schema对象，作为工具业务定义保留，不递归解释其中url/api_key/max_tokens等属性为网关配置。"
+              },
+              "strict": {
+                "type": [
+                  "boolean",
+                  "null"
+                ],
+                "description": "保留调用方的strict设置，不由网关强制覆盖。"
+              }
+            },
+            "required": [
+              "name"
+            ],
+            "additionalProperties": true
+          }
+        },
+        "required": [
+          "type",
+          "function"
+        ],
+        "additionalProperties": true
+      },
+      "ChatCompletionFunctionCall": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "type": {
+            "const": "function"
+          },
+          "function": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9_-]{1,64}$"
+              },
+              "arguments": {
+                "type": "string",
+                "description": "保持原字符串；网关不执行工具，也不要求字符串是可执行或符合业务Schema的JSON。"
+              }
+            },
+            "required": [
+              "name",
+              "arguments"
+            ],
+            "additionalProperties": true
+          }
+        },
+        "required": [
+          "id",
+          "type",
+          "function"
+        ],
+        "additionalProperties": true
+      },
+      "ChatCompletionResponseFunctionCall": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/ChatCompletionFunctionCall"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 256
+              }
+            }
+          }
+        ]
+      },
+      "ChatCompletionInputMessage": {
+        "type": "object",
+        "properties": {
+          "role": {
+            "type": "string",
+            "enum": [
+              "system",
+              "developer",
+              "user",
+              "assistant",
+              "tool"
+            ]
+          },
+          "content": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ChatCompletionTextContent"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "tool_calls": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "array",
+                "maxItems": 128,
+                "items": {
+                  "$ref": "#/components/schemas/ChatCompletionFunctionCall"
+                }
+              }
+            ],
+            "description": "仅assistant可携带。调用ID在本请求历史中唯一，各工具结果必须关联当前未完成调用组；工具名不必仍在本次tools定义中。"
+          },
+          "tool_call_id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "仅tool消息携带，引用前面assistant.tool_calls中当前未完成的调用；重复、孤立或缺失结果会被拒绝。"
+          },
+          "refusal": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "仅assistant可携带；非null拒绝文本允许省略content。"
+          },
+          "agent": {
+            "description": "客户端元数据；仅从原生上游发送副本清理，原始值参与幂等摘要。"
+          },
+          "conversationRequestId": {
+            "description": "客户端追踪字段；不作为服务端身份或幂等键，发送副本清理。"
+          },
+          "startsNewUserRequest": {
+            "description": "客户端会话元数据，发送副本清理。"
+          },
+          "messageId": {
+            "description": "客户端追踪标识，发送副本清理。"
+          },
+          "rawUsage": {
+            "description": "客户端自报元数据，发送副本清理，永不用于预留或结算。"
+          }
+        },
+        "required": [
+          "role"
+        ],
+        "additionalProperties": true,
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "role": {
+                  "const": "assistant"
+                }
+              },
+              "required": [
+                "role"
+              ]
+            },
+            "then": {
+              "anyOf": [
+                {
+                  "required": [
+                    "content"
+                  ],
+                  "properties": {
+                    "content": {
+                      "$ref": "#/components/schemas/ChatCompletionTextContent"
+                    }
+                  }
+                },
+                {
+                  "required": [
+                    "tool_calls"
+                  ],
+                  "properties": {
+                    "tool_calls": {
+                      "type": "array",
+                      "minItems": 1
+                    }
+                  }
+                },
+                {
+                  "required": [
+                    "refusal"
+                  ],
+                  "properties": {
+                    "refusal": {
+                      "type": "string"
+                    }
+                  }
+                }
+              ]
+            },
+            "else": {
+              "required": [
+                "content"
+              ],
+              "properties": {
+                "content": {
+                  "$ref": "#/components/schemas/ChatCompletionTextContent"
+                }
+              },
+              "not": {
+                "anyOf": [
+                  {
+                    "required": [
+                      "tool_calls"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "refusal"
+                    ]
+                  }
+                ]
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "role": {
+                  "const": "tool"
+                }
+              },
+              "required": [
+                "role"
+              ]
+            },
+            "then": {
+              "required": [
+                "tool_call_id"
+              ]
+            },
+            "else": {
+              "not": {
+                "required": [
+                  "tool_call_id"
+                ]
+              }
+            }
+          }
+        ],
+        "description": "保留普通消息扩展，但不开放已知工具别名、非文本模态、缓存/计价或传输控制旁路。工具结果必须完成前一调用组再进入下一普通消息；关联检查由运行时执行。"
       },
       "GenerateContentRequest": {
         "type": "object",
