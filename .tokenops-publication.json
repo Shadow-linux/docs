@@ -9,6 +9,6 @@
   "schema_version": 1,
   "source_path": "model-service/services/mintlify",
   "source_repository": "tokenops",
-  "source_sha": "7ec35fd0fb52131a73a6daad2b908360956eb3a5",
-  "tree_sha256": "d760cbdb3ca3a0336f0b9668125d0289ac9c83c2aca3e13c2d0deafb3a74ddea"
+  "source_sha": "0dfe6a99084987f4688a4f076d37508cdfcd3ccf",
+  "tree_sha256": "e73cdc10ba5c44414d33901c94c492921757da0e5b4a6b63d39a6c99a5986843"
 }
