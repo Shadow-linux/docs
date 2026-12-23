@@ -11,7 +11,7 @@ icon: "book"
 |---|---|---|
 | 400 | `invalid_text_chat_request`、`output_limit_exceeds_model_window` | 检查消息格式和模型允许的输出长度。 |
 | 401 | `invalid_api_key` | 检查请求携带的模型 API Key 及其启用状态。 |
-| 402 | `wallet_unavailable` | 检查成员钱包是否已开通、可用资金是否足以覆盖本次预留。可以使用已有可用授信。充值余额已欠款时须先补足。微信或支付宝充值到账后，再发起新的调用。 |
+| 402 | `wallet_unavailable` | 检查钱包是否已开通、未冻结的赠金和充值余额是否足以覆盖本次预留。历史授信不计入可用余额。充值余额为负时须先补足，到账后再发起新调用。 |
 | 404 | `model_unavailable` | 在模型广场核对当前成员可用的模型名和接口。 |
 | 409 | `request_already_submitted`、`idempotency_key_conflict` | 前者表示已有调用记录，按原调用号查账。后者表示这个幂等键已用于不同内容，先核对原请求。 |
 | 422 | `model_billing_unavailable` | 当前模型配置无法为该请求计费，请管理员核对模型与已发布的价格。 |
