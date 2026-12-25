@@ -7,11 +7,11 @@ openapi: 'POST /v1/messages'
 
 将平台模型 Key 放入请求头 `x-api-key: <API_KEY>` 或 `Authorization: Bearer <API_KEY>`。请求包含 `model`、纯文本 `messages` 和正数 `max_tokens`，可提交 `system`。设置 `stream:true` 后按原生 Messages 事件接收增量。显式版本头支持 `2026-10-21` 和 `2023-06-01`。请求使用 `2026-10-21` 时，网关拒绝 `temperature`、`top_p` 和 `top_k`。
 
-模型映射到 AWS Bedrock 时，客户端仍使用同一平台 Key、Messages 请求和 SSE 事件，AWS 签名由网关完成。流中断后，使用同一 `Idempotency-Key` 重试会返回原调用号，避免再次生成。
+请使用已开通 Messages 的模型。网关只将此请求发送至原生 Messages 接口。流中断后，使用同一 `Idempotency-Key` 重试会返回原调用号，避免再次生成。
 
 ## Claude 提示词缓存
 
-采用 `claude-text-token` 计价模板并直连 Anthropic 的模型支持以下用法。使用原有计价模板的路由（包括 AWS Bedrock）会拒绝带 `cache_control` 的请求。
+采用 `claude-text-token` 计价模板并直连 Anthropic 的模型支持以下用法。使用普通 `text-token` 计价模板的路由会拒绝带 `cache_control` 的请求。
 
 - 在请求顶层设置 `cache_control`，自动选择最后一个可缓存的内容块。
 - 在 `system` 或 `messages[].content` 的纯文本块上设置 `cache_control`，显式标记复用前缀的末尾。
