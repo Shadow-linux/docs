@@ -59,15 +59,16 @@
                           "api-reference/endpoint/images-generations",
                           "api-reference/endpoint/images-edits"
                         ]
-                      },
-                      {
-                        "group": "视频生成",
-                        "pages": [
-                          "api-reference/endpoint/videos-generations",
-                          "api-reference/endpoint/videos-status",
-                          "api-reference/endpoint/videos-content"
-                        ]
                       }
+                    ]
+                  },
+                  {
+                    "group": "视频生成",
+                    "pages": [
+                      "api-reference/endpoint/ark-video-create",
+                      "api-reference/endpoint/ark-video-status",
+                      "api-reference/endpoint/wan-video-create",
+                      "api-reference/endpoint/wan-video-status"
                     ]
                   },
                   {
@@ -123,20 +124,16 @@
                   {
                     "group": "图片生成",
                     "pages": [
-                      "api-reference/examples/images/async-image",
                       "api-reference/examples/images/openai-image",
                       "api-reference/examples/images/douao",
-                      "api-reference/examples/images/qwen",
-                      "api-reference/examples/images/nanobanana",
-                      "api-reference/examples/images/jimeng"
+                      "api-reference/examples/images/qwen"
                     ]
                   },
                   {
                     "group": "视频生成",
                     "pages": [
                       "api-reference/examples/videos/qwen",
-                      "api-reference/examples/videos/doubao-seedance",
-                      "api-reference/examples/videos/kling"
+                      "api-reference/examples/videos/doubao-seedance"
                     ]
                   }
                 ]

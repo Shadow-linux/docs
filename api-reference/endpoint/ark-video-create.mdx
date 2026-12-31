@@ -1,0 +1,14 @@
+---
+title: '方舟 · 提交视频任务'
+openapi: 'POST /api/v3/contents/generations/tasks'
+---
+
+先确认 TokenHub 已接入该协议，并选择项目可用的 Seedance 2.5 模型。将一段 1 至 1,500 个字符的提示词放在 `content[0].text`，类型为 `text`。
+
+`duration` 为 4 至 30 的整数，单位为秒。必须指定 `resolution: "720p"`、`ratio: "16:9"`、`generate_audio: false`。请勿在提示词内放入分辨率、比例、时长或帧数控制指令。当前支持生成一个无声 MP4，不支持工具、回调或草稿。
+
+HTTP 200 表示上游已受理。保存响应中的 `id`，用它[查询任务](/api-reference/endpoint/ark-video-status)。每次新生成使用不同的幂等键。
+
+如果没有收到首次响应，保留相同的身份、幂等键和请求内容重试。收到 409 且错误码为 `request_already_submitted` 时，可从 `id` 取回已登记、仍在有效期内的任务号。尚未登记任务号时，响应不含该字段。请求内容冲突不会返回任务号，平台调用号也不能用于原生任务查询。
+
+[查看完整示例](/api-reference/examples/videos/doubao-seedance)

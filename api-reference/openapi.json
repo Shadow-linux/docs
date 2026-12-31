@@ -673,8 +673,8 @@
         "tags": [
           "Images"
         ],
-        "summary": "同步生成 PNG 图像",
-        "description": "根据纯文本提示同步生成 Base64 PNG。按张计价的模型包括方舟 Seedream 5.0 Flash、Azure GPT Image 和千问 Qwen-Image 2.0 系列，平台按申请张数预留，按核实张数结算。千问须核实全部申请的 PNG、尺寸和供应商报告的张数。按 token 计价时，Azure GPT Image 按输入窗口、质量、尺寸与张数预留。GenAI 和 Vertex 的 Gemini 2.5 Flash Image 每次生成一张 1024×1024 PNG，预留 1290 个图像输出 token。最终按供应商回执中的模态 token 明细结算。",
+        "summary": "同步生成图片",
+        "description": "选择已开放 OpenAI 图片生成协议的模型。上游按实际能力返回图片链接或内嵌内容。请先确认 TokenHub 已接入此协议并授权该模型。应用向 TokenHub 提交项目 Key，云端网关仅接受设备转发。",
         "security": [
           {
             "bearerAuth": []
@@ -702,45 +702,30 @@
               },
               "examples": {
                 "seedream": {
-                  "summary": "Seedream 5.0 Flash 单张方图",
-                  "description": "将示例中的 model 替换为租户内映射到 Seedream 5.0 Flash 的公开别名。",
+                  "summary": "方舟单张图片链接",
                   "value": {
                     "model": "images/seedream-flash",
-                    "prompt": "一株植物幼苗的手绘插图，白色背景",
-                    "n": 1,
-                    "size": "2048x2048"
+                    "prompt": "一座悬浮在云海里的灯塔",
+                    "response_format": "url"
                   }
                 },
                 "azure": {
-                  "summary": "Azure GPT Image 按张计价，批量生成",
-                  "description": "将示例中的 model 替换为租户内使用 image-count 模板的 Azure GPT Image 公开名。",
+                  "summary": "Azure GPT Image",
                   "value": {
-                    "model": "images/gpt-image",
-                    "prompt": "为一本植物图鉴绘制两张不同的封面",
-                    "n": 2,
-                    "size": "1024x1536",
-                    "quality": "high"
+                    "model": "images/illustration",
+                    "prompt": "雨后的山谷，水彩风格",
+                    "size": "1024x1024",
+                    "quality": "medium"
                   }
                 },
                 "qwen": {
-                  "summary": "千问 Qwen-Image 2.0 按张生成六张方图",
-                  "description": "将 model 替换为租户内千问生图模型的公开名。显式指定 1024x1024，每次可申请六张。省略尺寸会生成 2048 方图，每次最多四张。",
+                  "summary": "千问批量文生图",
                   "value": {
                     "model": "images/qwen-illustration",
-                    "prompt": "为一本植物图鉴绘制六张不同的封面",
-                    "n": 6,
-                    "size": "1024x1024"
-                  }
-                },
-                "azureTokens": {
-                  "summary": "Azure GPT Image 按 token 计价，生成一张低质量方图",
-                  "description": "将 model 替换为租户内使用 image-token 模板的公开名。此尺寸和质量预留 272 个图像输出 token，最终按供应商实测用量结算。",
-                  "value": {
-                    "model": "images/illustration",
-                    "prompt": "画一株刚发芽的向日葵",
-                    "n": 1,
+                    "prompt": "一套风格统一的茶叶包装",
                     "size": "1024x1024",
-                    "quality": "low"
+                    "n": 2,
+                    "response_format": "url"
                   }
                 }
               }
@@ -749,7 +734,7 @@
         },
         "responses": {
           "200": {
-            "description": "生成成功。响应包含 1 至 n 张 PNG。",
+            "description": "原生图片响应。按 data 各项中的 url 或 b64_json 获取结果。",
             "headers": {
               "X-Request-Id": {
                 "description": "平台调用号，用于查询本次调用的账单。",
@@ -775,13 +760,27 @@
                         }
                       ]
                     }
+                  },
+                  "url": {
+                    "summary": "返回上游临时链接",
+                    "value": {
+                      "data": [
+                        {
+                          "url": "https://media.example.org/result.png",
+                          "size": "1024x1024"
+                        }
+                      ],
+                      "usage": {
+                        "generated_images": 1
+                      }
+                    }
                   }
                 }
               }
             }
           },
           "400": {
-            "description": "本地参数或幂等键无效、绑定无法满足所选参数，或 token 模型的提示词 UTF-8 字节数超过输入上限时，不产生预留。Azure token 路由返回上游 400 时，已产生的预留进入核对。",
+            "description": "本地参数或幂等键无效、绑定无法满足所选参数，或 token 模型的提示词 UTF-8 字节数超过输入上限时，不产生预留。图片 Token 路由返回上游 400 时，已产生的预留进入核对。",
             "content": {
               "application/json": {
                 "schema": {
@@ -880,7 +879,7 @@
             }
           },
           "502": {
-            "description": "供应商拒绝请求、图片损坏，或张数、token 明细、输出规格无法核实。千问缺图或取图失败会保留预留，等待核对。实测超出申请张数或 token 预留上限时同样停止交付。已确认的供应商未计费拒绝会释放预留。",
+            "description": "上游拒绝或回执异常。图像数量、尺寸、链接或用量无法核实时可能保留预留金额等待核对。",
             "content": {
               "application/json": {
                 "schema": {
@@ -921,413 +920,14 @@
         }
       }
     },
-    "/v1/images/generations/async": {
-      "post": {
-        "operationId": "createAsyncImage",
-        "tags": [
-          "Images"
-        ],
-        "summary": "提交异步图片生成任务",
-        "description": "使用已发布的按张计价模型提交纯文本图片任务。当前支持即梦 4.6 和千问万相 2.6。各模型的提示词长度、张数、尺寸及质量见请求参数。平台按申请张数预留，按实际生成并核实的数量结算。收到 202 后按 Location 查询。",
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ],
-        "parameters": [
-          {
-            "in": "header",
-            "name": "Idempotency-Key",
-            "required": false,
-            "schema": {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 255
-            },
-            "description": "建议每次新业务请求设置唯一键，同一业务请求重试时复用。最多 255 字节，首尾不得有空白。"
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/CreateAsyncImageRequest"
-              },
-              "examples": {
-                "jimeng": {
-                  "summary": "即梦 4.6 单张方图",
-                  "value": {
-                    "model": "images/jimeng",
-                    "prompt": "山间小屋的铅笔画",
-                    "size": "1024x1024"
-                  }
-                },
-                "wan": {
-                  "summary": "万相 2.6 两张竖图",
-                  "value": {
-                    "model": "images/wan",
-                    "prompt": "竹林间的清晨",
-                    "size": "1104x1472",
-                    "n": 2
-                  }
-                }
-              }
-            }
-          }
-        },
-        "responses": {
-          "202": {
-            "description": "供应商任务号已持久化，使用返回的 id 查询。",
-            "headers": {
-              "X-Request-Id": {
-                "description": "原平台调用号，可用同一把 API Key 查询。",
-                "schema": {
-                  "$ref": "#/components/schemas/AsyncImageID"
-                }
-              },
-              "Location": {
-                "description": "本任务在平台的相对查询路径。",
-                "schema": {
-                  "type": "string",
-                  "format": "uri-reference"
-                }
-              }
-            },
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/AsyncImageAccepted"
-                },
-                "examples": {
-                  "accepted": {
-                    "value": {
-                      "id": "12047e8d-2929-451a-8379-fc48724a7fda",
-                      "status": "queued"
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "请求参数、幂等键或模型支持的尺寸与张数组合无效。",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CreateImageError"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "平台 API Key 无效。",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CreateImageError"
-                }
-              }
-            }
-          },
-          "402": {
-            "description": "钱包余额不足或存在欠费，无法预留。",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CreateImageError"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "当前 API Key 无可用的模型映射。",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CreateImageError"
-                }
-              }
-            }
-          },
-          "408": {
-            "description": "上传请求超时。",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CreateImageError"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "重复提交或同一幂等键关联不同参数时，通过 X-Request-Id 查询原调用。账务准入冲突也会返回 409 及本次调用号。",
-            "headers": {
-              "X-Request-Id": {
-                "description": "原平台调用号，可用同一把 API Key 查询。",
-                "schema": {
-                  "$ref": "#/components/schemas/AsyncImageID"
-                }
-              }
-            },
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CreateImageError"
-                }
-              }
-            }
-          },
-          "413": {
-            "description": "JSON 请求体超过 1 MiB。",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CreateImageError"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "模型缺少可执行的按张价格。",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CreateImageError"
-                }
-              }
-            }
-          },
-          "429": {
-            "description": "API Key 额度不足或供应商明确限流。",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CreateImageError"
-                }
-              }
-            }
-          },
-          "502": {
-            "description": "上游未返回可确认的受理凭证或明确拒绝提交。使用原调用号查询状态，受理结果不明时进入核对。",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CreateImageError"
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "依赖暂时不可用。副本图片处理已满时在预留前返回 image_generation_busy，可按 Retry-After 用同一幂等键重试。",
-            "headers": {
-              "Retry-After": {
-                "schema": {
-                  "type": "integer",
-                  "minimum": 1
-                }
-              }
-            },
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CreateImageError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/v1/images/generations/{id}": {
-      "get": {
-        "operationId": "getAsyncImage",
-        "tags": [
-          "Images"
-        ],
-        "summary": "查询异步图片任务",
-        "description": "使用提交时的同一把有效平台 API Key。任务自提交起可访问 24 小时。完成并结清后返回按生成顺序排列的下载路径。review 表示费用或结果待核对，最终金额可按平台调用号查账单。",
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ],
-        "parameters": [
-          {
-            "in": "path",
-            "name": "id",
-            "required": true,
-            "description": "提交响应中的平台调用号。",
-            "schema": {
-              "$ref": "#/components/schemas/AsyncImageID"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "返回任务状态。只有 completed 包含实交张数和图片路径。",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/AsyncImageStatus"
-                },
-                "examples": {
-                  "processing": {
-                    "value": {
-                      "id": "12047e8d-2929-451a-8379-fc48724a7fda",
-                      "expires_at": 1893456000,
-                      "status": "in_progress"
-                    }
-                  },
-                  "completed": {
-                    "value": {
-                      "id": "12047e8d-2929-451a-8379-fc48724a7fda",
-                      "expires_at": 1893456000,
-                      "status": "completed",
-                      "generate_image": 2,
-                      "data": [
-                        {
-                          "url": "/v1/images/tasks/12047e8d-2929-451a-8379-fc48724a7fda/files/0"
-                        },
-                        {
-                          "url": "/v1/images/tasks/12047e8d-2929-451a-8379-fc48724a7fda/files/1"
-                        }
-                      ]
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "平台 API Key 无效。",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CreateImageError"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "找不到可由本 Key 访问的有效任务。",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CreateImageError"
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "身份、任务或结果查询暂时不可用。",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CreateImageError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/v1/images/tasks/{id}/files/{index}": {
-      "get": {
-        "operationId": "getAsyncImageFile",
-        "tags": [
-          "Images"
-        ],
-        "summary": "下载异步任务的私有 PNG",
-        "description": "使用状态响应中的相对路径并携带提交任务时的同一把有效平台 API Key。任务须已完成并结清，且在 24 小时访问期内。",
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ],
-        "parameters": [
-          {
-            "in": "path",
-            "name": "id",
-            "required": true,
-            "description": "提交响应中的平台调用号。",
-            "schema": {
-              "$ref": "#/components/schemas/AsyncImageID"
-            }
-          },
-          {
-            "in": "path",
-            "name": "index",
-            "required": true,
-            "description": "图片序号，从 0 开始。请使用 data[].url 中的值。",
-            "schema": {
-              "type": "integer",
-              "minimum": 0,
-              "maximum": 9
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "PNG 文件。下载前核验对象的长度与 SHA-256。",
-            "content": {
-              "image/png": {
-                "schema": {
-                  "type": "string",
-                  "format": "binary"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "缺少平台 API Key 或格式错误。",
-            "content": {
-              "text/plain": {
-                "schema": {
-                  "type": "string"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "该 Key 无可下载的文件，或调用号、序号无效、任务已过期。",
-            "content": {
-              "text/plain": {
-                "schema": {
-                  "type": "string"
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "文件查询、完整性校验或对象存储暂时不可用。下载并发已满时返回 Retry-After。",
-            "content": {
-              "text/plain": {
-                "schema": {
-                  "type": "string"
-                }
-              }
-            },
-            "headers": {
-              "Retry-After": {
-                "schema": {
-                  "type": "integer",
-                  "minimum": 1
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/v1/images/edits": {
       "post": {
         "operationId": "createImageEdit",
         "tags": [
           "Images"
         ],
-        "summary": "用单张参考 PNG 同步编辑图像",
-        "description": "通过已发布的方舟 Seedream 5.0 Flash 模型别名编辑一张静态 PNG。使用成员或项目的模型 API Key。按调用时锁定的人民币单价预留一张输出图像的费用；核实模型、输入一张、实际交付一张以及输出尺寸后，按一张结算。上游已接单但回执缺失或矛盾时，保留预留金额供核对。同一 API Key 使用相同幂等键再次提交已登记的调用会返回 409 和原调用号；该规则也适用于输入字段和图像字节相同的 JSON 与表单请求。",
+        "summary": "用单张参考 PNG 编辑图片",
+        "description": "选择已开放 OpenAI 图片编辑协议的模型，可按张或按 Token 计价。以 JSON 或 multipart/form-data 提交，网关保留原请求格式。请先确认 TokenHub 已接入此协议并授权该模型。应用向 TokenHub 提交项目 Key，云端网关仅接受设备转发。",
         "security": [
           {
             "bearerAuth": []
@@ -1335,17 +935,19 @@
         ],
         "requestBody": {
           "required": true,
-          "description": "整个请求体最多 1 MiB（含 JSON 编码或 multipart 边界与字段）。JSON 和表单中的字段均应只出现一次。",
+          "description": "仅接受一张静态 PNG。每边至少 15 像素，总像素不超过 1,048,576，长边最多为短边的 16 倍。请求体含表单和编码开销最多 1 MiB。",
           "content": {
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/CreateImageEditRequest"
               },
               "example": {
-                "model": "example/seedream-edit",
+                "model": "images/illustration",
                 "prompt": "把参考图的灰色渐变改成蓝色渐变",
-                "image": [
-                  "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAAAAAA6mKC9AAAAHElEQVR4nGNgYGRiZmFlY+fg5OLm4eXjZxjZAgDn/QeBFYInPwAAAABJRU5ErkJggg=="
+                "images": [
+                  {
+                    "image_url": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAAAAAA6mKC9AAAAHElEQVR4nGNgYGRiZmFlY+fg5OLm4eXjZxjZAgDn/QeBFYInPwAAAABJRU5ErkJggg=="
+                  }
                 ]
               }
             },
@@ -1366,7 +968,7 @@
         },
         "responses": {
           "200": {
-            "description": "成功交付一张编辑后的 PNG，data[0].b64_json 为文件的 Base64 编码。",
+            "description": "返回上游原生响应和一张编辑结果。",
             "headers": {
               "X-Request-Id": {
                 "description": "平台调用号，用于查询本次调用的账单。",
@@ -1390,7 +992,16 @@
                         {
                           "b64_json": "iVBORw0KGgoAAAANSUhEUgAABAAAAAQAAQAAAABXZhYuAAAAlklEQVR42u3BAQEAAACCIP+vbkhAAQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADvBgQeAAEN3jhkAAAAAElFTkSuQmCC"
                         }
-                      ]
+                      ],
+                      "usage": {
+                        "input_tokens": 13,
+                        "output_tokens": 120,
+                        "total_tokens": 133,
+                        "input_tokens_details": {
+                          "image_tokens": 10,
+                          "text_tokens": 3
+                        }
+                      }
                     }
                   }
                 }
@@ -1429,7 +1040,7 @@
             }
           },
           "402": {
-            "description": "钱包不可用，或余额不足以预留一张输出图像的费用。",
+            "description": "钱包不可用或余额不足以预留本次输入与输出费用。",
             "content": {
               "application/json": {
                 "schema": {
@@ -1488,7 +1099,7 @@
             }
           },
           "422": {
-            "description": "模型没有可用于图片编辑的按张计价方案。",
+            "description": "模型缺少适用的图片 Token 计价方案。",
             "content": {
               "application/json": {
                 "schema": {
@@ -1508,23 +1119,11 @@
             }
           },
           "502": {
-            "description": "上游拒绝、连接中断或编辑回执无效。已接单但无法核实输入和输出张数、实际模型或 PNG 时，保留预留金额等待核对。",
+            "description": "上游拒绝、连接中断，或回执中的输入、输出用量和图片结果无法核实。",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/CreateImageError"
-                },
-                "examples": {
-                  "receipt_invalid": {
-                    "summary": "上游回执中的输入图像张数与请求不符",
-                    "value": {
-                      "error": {
-                        "code": "upstream_error",
-                        "message": "Chat request could not be completed.",
-                        "type": "gateway_error"
-                      }
-                    }
-                  }
                 }
               }
             }
@@ -1587,24 +1186,33 @@
             },
             "description": "如提供，须与 API Key 的项目一致。"
           }
-        ],
-        "x-codeSamples": [
-          {
-            "lang": "Shell",
-            "label": "cURL · 上传 PNG",
-            "source": "curl \"$BASE_URL/v1/images/edits\" \\\n  -H \"Authorization: Bearer $TOKENOPS_API_KEY\" \\\n  -F 'model=example/seedream-edit' \\\n  -F 'prompt=把参考图的灰色渐变改成蓝色渐变' \\\n  -F 'image=@reference.png;type=image/png'"
-          }
         ]
       }
     },
-    "/v1/videos": {
+    "/api/v3/contents/generations/tasks": {
       "post": {
-        "summary": "生成视频",
-        "description": "以租户发布的公开模型名提交单个 1280×720 横屏文生视频任务。方舟 Seedance 2.5 输出 24 fps 无声 MP4，按申请时长每秒估算 21,600 个输出 token 预留人民币额度。例如申请 5 秒、发布单价为 70 元/百万 token 时预留 7.56 元。结算使用受理时的价目版本和供应商终态回执的实际 usage.completion_tokens。实际用量超出预估或凭据不完整时，保留预留并进入 review，可凭原任务号查询。",
-        "operationId": "createVideo",
+        "operationId": "createArkVideo",
+        "tags": [
+          "Videos"
+        ],
+        "summary": "提交方舟 Seedance文生视频任务",
+        "description": "使用原生 JSON 提交单条文本生成任务，按 id 查询。请先确认 TokenHub 已接入此协议并授权该模型。应用向 TokenHub 提交项目 Key，云端网关仅接受设备转发。",
         "security": [
           {
             "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "description": "建议为每次新调用设置唯一值，最多 255 字节，首尾不得有空白。使用同一 API Key 重发已登记的请求会收到 409 和原调用号。",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 255
+            }
           }
         ],
         "requestBody": {
@@ -1612,39 +1220,40 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/CreateVideoRequest"
+                "$ref": "#/components/schemas/ArkVideoRequest"
+              },
+              "example": {
+                "model": "videos/seedance",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "清晨的山谷里云雾缓缓散开"
+                  }
+                ],
+                "duration": 5,
+                "resolution": "720p",
+                "ratio": "16:9",
+                "generate_audio": false
               }
             }
           }
         },
         "responses": {
-          "202": {
-            "description": "已受理并返回平台任务号。",
-            "headers": {
-              "Location": {
-                "description": "状态接口的相对路径。",
-                "schema": {
-                  "type": "string"
-                }
-              },
-              "X-Request-Id": {
-                "description": "平台任务号。",
-                "schema": {
-                  "type": "string",
-                  "format": "uuid"
-                }
-              }
-            },
+          "200": {
+            "description": "已受理。保存原生任务号。",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/VideoGenerationResponse"
+                  "$ref": "#/components/schemas/ArkVideoAccepted"
+                },
+                "example": {
+                  "id": "cgt-example123"
                 }
               }
             }
           },
           "400": {
-            "description": "请求参数、模型时长或幂等键格式无效。",
+            "description": "输入无效，或模型、规格与该协议不匹配。",
             "content": {
               "application/json": {
                 "schema": {
@@ -1654,7 +1263,7 @@
             }
           },
           "401": {
-            "description": "API Key 无效。",
+            "description": "凭据或设备绑定无效。",
             "content": {
               "application/json": {
                 "schema": {
@@ -1664,7 +1273,7 @@
             }
           },
           "402": {
-            "description": "钱包无法预留。",
+            "description": "余额不足或钱包不可用。",
             "content": {
               "application/json": {
                 "schema": {
@@ -1674,7 +1283,7 @@
             }
           },
           "404": {
-            "description": "该模型对当前 Key 不可用。",
+            "description": "没有获得授权的匹配模型。",
             "content": {
               "application/json": {
                 "schema": {
@@ -1684,7 +1293,7 @@
             }
           },
           "408": {
-            "description": "读取请求体超时（request_upload_timeout）。",
+            "description": "上传请求超时。",
             "content": {
               "application/json": {
                 "schema": {
@@ -1694,26 +1303,47 @@
             }
           },
           "409": {
-            "description": "request_already_submitted 表示原请求已登记，可用 X-Request-Id 查询原任务。idempotency_key_conflict 表示同一键用于不同请求。billing_admission_conflict 表示账务预留冲突。",
+            "description": "同一身份和绑定期内原样重试，若已登记且任务仍有效，request_already_submitted 会带回 id，不会再次提交。幂等键冲突时不返回任务号。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/VideoRequestError"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "pattern": "^cgt-[a-zA-Z0-9_-]{1,124}$"
+                        }
+                      }
+                    }
+                  ]
+                },
+                "example": {
+                  "error": {
+                    "code": "request_already_submitted",
+                    "message": "request already submitted"
+                  },
+                  "id": "cgt-example123"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "请求体超过 1 MiB。",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/VideoRequestError"
                 }
               }
-            },
-            "headers": {
-              "X-Request-Id": {
-                "description": "平台调用号。幂等重试时为原请求的任务号。",
-                "schema": {
-                  "type": "string",
-                  "format": "uuid"
-                }
-              }
             }
           },
-          "413": {
-            "description": "JSON 请求体超过 1 MiB（request_too_large）。",
+          "422": {
+            "description": "计价配置不可用。",
             "content": {
               "application/json": {
                 "schema": {
@@ -1723,7 +1353,7 @@
             }
           },
           "429": {
-            "description": "Key 超出额度或供应商限流。",
+            "description": "配额不足或上游限流。",
             "content": {
               "application/json": {
                 "schema": {
@@ -1733,104 +1363,7 @@
             }
           },
           "502": {
-            "description": "供应商提交失败或提交结果待核对。保存 X-Request-Id 并查询原任务。提交结果不明时可能仍有预留。",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/VideoRequestError"
-                }
-              }
-            },
-            "headers": {
-              "X-Request-Id": {
-                "description": "平台任务号。",
-                "schema": {
-                  "type": "string",
-                  "format": "uuid"
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "任务服务暂不可用。",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/VideoRequestError"
-                }
-              }
-            },
-            "headers": {
-              "Retry-After": {
-                "description": "视频提交并发已满时返回建议等待的秒数。",
-                "schema": {
-                  "type": "integer",
-                  "minimum": 1
-                }
-              }
-            }
-          }
-        },
-        "parameters": [
-          {
-            "name": "Idempotency-Key",
-            "in": "header",
-            "required": false,
-            "description": "每次生成使用一个幂等键，长度为 1 至 255 字节，首尾不得有空白。仅发送一个同名请求头。以原 API Key、原键和相同请求体重试已登记的请求返回 409，可从 X-Request-Id 取回原任务号。",
-            "schema": {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 255
-            }
-          }
-        ]
-      }
-    },
-    "/v1/videos/{video_id}": {
-      "get": {
-        "summary": "获取视频生成任务状态",
-        "description": "使用提交时的原 API Key 和任务号查询。review 表示仍需核对费用或交付凭据，请保留原任务号。方舟超出预估且已验证成片的任务，复核结算后可在原任务下载。failed 表示没有可交付的成片，调用账单记录最终费用。",
-        "operationId": "getVideoStatus",
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ],
-        "parameters": [
-          {
-            "in": "path",
-            "name": "video_id",
-            "required": true,
-            "description": "平台受理响应中的任务号。",
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "任务当前状态。",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/VideoStatusResponse"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "API Key 无效。",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/VideoRequestError"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "任务不可见或已过期。",
+            "description": "上游提交失败或响应无法确认。",
             "content": {
               "application/json": {
                 "schema": {
@@ -1840,7 +1373,7 @@
             }
           },
           "503": {
-            "description": "任务服务暂不可用。",
+            "description": "网关或依赖暂时不可用。",
             "content": {
               "application/json": {
                 "schema": {
@@ -1852,11 +1385,14 @@
         }
       }
     },
-    "/v1/videos/{video_id}/content": {
+    "/api/v3/contents/generations/tasks/{id}": {
       "get": {
-        "summary": "获取视频内容",
-        "description": "使用提交任务的原 API Key，从已结算并完成的任务下载 MP4。可访问期限从任务创建时起算 24 小时。",
-        "operationId": "getVideoContent",
+        "operationId": "getArkVideo",
+        "tags": [
+          "Videos"
+        ],
+        "summary": "查询方舟 Seedance任务",
+        "description": "请通过原设备绑定和同一凭据查询。成功时直接使用上游返回的结果链接，请勿将鉴权头带到该链接。请先确认 TokenHub 已接入此协议并授权该模型。应用向 TokenHub 提交项目 Key，云端网关仅接受设备转发。",
         "security": [
           {
             "bearerAuth": []
@@ -1865,9 +1401,324 @@
         "parameters": [
           {
             "in": "path",
-            "name": "video_id",
+            "name": "id",
             "required": true,
-            "description": "平台受理响应中的任务号。",
+            "description": "提交回执中的 id。",
+            "schema": {
+              "type": "string",
+              "pattern": "^cgt-[a-zA-Z0-9_-]{1,124}$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "原生任务回执，状态和字段保留上游格式。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ArkVideoStatus"
+                },
+                "example": {
+                  "id": "cgt-example123",
+                  "model": "doubao-seedance-2-5-260628",
+                  "status": "succeeded",
+                  "content": {
+                    "video_url": "https://media.example.org/ark.mp4"
+                  },
+                  "duration": 5,
+                  "resolution": "720p",
+                  "ratio": "16:9",
+                  "framespersecond": 24,
+                  "output_format": "mp4",
+                  "generate_audio": false,
+                  "draft": false,
+                  "service_tier": "default",
+                  "usage": {
+                    "completion_tokens": 108000,
+                    "total_tokens": 108000
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "凭据或设备绑定无效。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VideoRequestError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "任务不存在、已过期或不属于当前调用方。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VideoRequestError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "任务正在核对。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VideoRequestError"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "暂时无法核实上游结果。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VideoRequestError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "查询或结算暂时不可用。若收到 Retry-After，请按提示稍后重试查询。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VideoRequestError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/services/aigc/video-generation/video-synthesis": {
+      "post": {
+        "operationId": "createWanVideo",
+        "tags": [
+          "Videos"
+        ],
+        "summary": "提交万相 DashScope文生视频任务",
+        "description": "使用原生 JSON 提交单条文本生成任务，按 output.task_id 查询。请先确认 TokenHub 已接入此协议并授权该模型。应用向 TokenHub 提交项目 Key，云端网关仅接受设备转发。",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "description": "建议为每次新调用设置唯一值，最多 255 字节，首尾不得有空白。使用同一 API Key 重发已登记的请求会收到 409 和原调用号。",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 255
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WanVideoRequest"
+              },
+              "example": {
+                "model": "videos/wan",
+                "input": {
+                  "prompt": "夜色里的萤火虫掠过湖面"
+                },
+                "parameters": {
+                  "duration": 8,
+                  "size": "1280*720"
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "已受理。保存原生任务号。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WanVideoTask"
+                },
+                "example": {
+                  "output": {
+                    "task_id": "12047e8d-2929-451a-8379-fc48724a7fda",
+                    "task_status": "PENDING"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "输入无效，或模型、规格与该协议不匹配。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VideoRequestError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "凭据或设备绑定无效。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VideoRequestError"
+                }
+              }
+            }
+          },
+          "402": {
+            "description": "余额不足或钱包不可用。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VideoRequestError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "没有获得授权的匹配模型。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VideoRequestError"
+                }
+              }
+            }
+          },
+          "408": {
+            "description": "上传请求超时。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VideoRequestError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "同一身份和绑定期内原样重试，若已登记且任务仍有效，request_already_submitted 会带回 output.task_id，不会再次提交。幂等键冲突时不返回任务号。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/VideoRequestError"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "output": {
+                          "type": "object",
+                          "required": [
+                            "task_id"
+                          ],
+                          "properties": {
+                            "task_id": {
+                              "type": "string",
+                              "format": "uuid"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  ]
+                },
+                "example": {
+                  "error": {
+                    "code": "request_already_submitted",
+                    "message": "request already submitted"
+                  },
+                  "output": {
+                    "task_id": "12047e8d-2929-451a-8379-fc48724a7fda"
+                  }
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "请求体超过 1 MiB。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VideoRequestError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "计价配置不可用。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VideoRequestError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "配额不足或上游限流。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VideoRequestError"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "上游提交失败或响应无法确认。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VideoRequestError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "网关或依赖暂时不可用。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VideoRequestError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/tasks/{id}": {
+      "get": {
+        "operationId": "getWanVideo",
+        "tags": [
+          "Videos"
+        ],
+        "summary": "查询万相 DashScope任务",
+        "description": "请通过原设备绑定和同一凭据查询。成功时直接使用上游返回的结果链接，请勿将鉴权头带到该链接。请先确认 TokenHub 已接入此协议并授权该模型。应用向 TokenHub 提交项目 Key，云端网关仅接受设备转发。",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "description": "提交回执中的 output.task_id。",
             "schema": {
               "type": "string",
               "format": "uuid"
@@ -1876,50 +1727,73 @@
         ],
         "responses": {
           "200": {
-            "description": "经长度和摘要校验的 MP4，最大 64 MiB。",
+            "description": "原生任务回执，状态和字段保留上游格式。",
             "content": {
-              "video/mp4": {
+              "application/json": {
                 "schema": {
-                  "type": "string",
-                  "format": "binary"
+                  "$ref": "#/components/schemas/WanVideoTask"
+                },
+                "example": {
+                  "output": {
+                    "task_id": "12047e8d-2929-451a-8379-fc48724a7fda",
+                    "task_status": "SUCCEEDED",
+                    "video_url": "https://media.example.org/wan.mp4"
+                  },
+                  "usage": {
+                    "video_count": 1,
+                    "output_video_duration": 8,
+                    "size": "1280*720"
+                  }
                 }
               }
             }
           },
           "401": {
-            "description": "API Key 格式无效。",
+            "description": "凭据或设备绑定无效。",
             "content": {
-              "text/plain": {
+              "application/json": {
                 "schema": {
-                  "type": "string"
+                  "$ref": "#/components/schemas/VideoRequestError"
                 }
               }
             }
           },
           "404": {
-            "description": "任务不可见、已过期或成片尚未开放。",
+            "description": "任务不存在、已过期或不属于当前调用方。",
             "content": {
-              "text/plain": {
+              "application/json": {
                 "schema": {
-                  "type": "string"
+                  "$ref": "#/components/schemas/VideoRequestError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "任务正在核对。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VideoRequestError"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "暂时无法核实上游结果。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VideoRequestError"
                 }
               }
             }
           },
           "503": {
-            "description": "文件暂不可用或下载繁忙。",
+            "description": "查询或结算暂时不可用。若收到 Retry-After，请按提示稍后重试查询。",
             "content": {
-              "text/plain": {
+              "application/json": {
                 "schema": {
-                  "type": "string"
-                }
-              }
-            },
-            "headers": {
-              "Retry-After": {
-                "description": "下载繁忙时建议等待的秒数。",
-                "schema": {
-                  "type": "integer"
+                  "$ref": "#/components/schemas/VideoRequestError"
                 }
               }
             }
@@ -4563,7 +4437,6 @@
           "model",
           "prompt"
         ],
-        "additionalProperties": false,
         "properties": {
           "model": {
             "type": "string",
@@ -4583,7 +4456,7 @@
             "minimum": 1,
             "maximum": 10,
             "default": 1,
-            "description": "Azure 支持 1–10 张，方舟 Seedream 5.0 Flash 和 Gemini 2.5 Flash Image 固定 1 张。千问 Qwen-Image 2.0 系列支持 1–6 张；省略尺寸、使用 auto 或 2048x2048 时最多 4 张。整批上限为 16,777,216 像素。"
+            "description": "单次最多 10 张。按张计价时，size 省略、取 auto 或 2048x2048 均最多 4 张。实际张数以模型能力和设备目录为准。整批不超过 16,777,216 像素。"
           },
           "size": {
             "type": "string",
@@ -4594,7 +4467,7 @@
               "1536x1024",
               "2048x2048"
             ],
-            "description": "Azure 支持 auto、1024x1024、1024x1536、1536x1024。方舟 Seedream 5.0 Flash 和千问 Qwen-Image 2.0 系列还支持 2048x2048。省略或 auto 时，方舟生成 1024 方图，千问生成 2048 方图。GenAI 和 Vertex 的 Gemini 2.5 Flash Image 只接受省略、auto 或 1024x1024，生成 1024 方图。"
+            "description": "是否支持某个尺寸取决于具体上游。2048x2048 仅支持按张计价。"
           },
           "quality": {
             "type": "string",
@@ -4604,32 +4477,29 @@
               "medium",
               "high"
             ],
-            "description": "Azure GPT Image 支持全部选项。方舟 Seedream、千问和 Gemini 2.5 Flash Image 只接受省略或 auto。"
+            "description": "按上游型号支持的质量传值，或省略此参数。"
           },
           "response_format": {
             "type": "string",
             "enum": [
+              "url",
               "b64_json"
             ],
-            "default": "b64_json",
-            "description": "使用 Base64 在 JSON 响应中交付图像。"
+            "description": "按上游支持的格式选择。省略时使用上游默认值。"
           },
           "output_format": {
             "type": "string",
-            "enum": [
-              "png"
-            ],
-            "default": "png",
-            "description": "输出静态 PNG。"
+            "const": "png"
           },
           "stream": {
             "type": "boolean",
-            "enum": [
-              false
-            ],
-            "default": false,
-            "description": "此接口同步返回完整的图像列表。"
-          }
+            "const": false
+          },
+          "image": false,
+          "images": false,
+          "mask": false,
+          "input": false,
+          "parameters": false
         },
         "allOf": [
           {
@@ -4654,32 +4524,53 @@
               }
             }
           }
-        ]
+        ],
+        "description": "按所选服务传原生参数。仅支持纯文本提示词，参考图请用编辑接口。"
       },
       "CreateImageResponse": {
         "type": "object",
         "required": [
           "data"
         ],
-        "additionalProperties": false,
         "properties": {
           "data": {
             "type": "array",
             "minItems": 1,
             "maxItems": 10,
-            "description": "按实际生成顺序排列，每项包含一张已经校验的 PNG。",
+            "description": "上游返回的各张图片及其可选元数据。",
             "items": {
               "type": "object",
-              "required": [
-                "b64_json"
+              "oneOf": [
+                {
+                  "required": [
+                    "url"
+                  ]
+                },
+                {
+                  "required": [
+                    "b64_json"
+                  ]
+                }
               ],
-              "additionalProperties": false,
               "properties": {
+                "url": {
+                  "type": "string",
+                  "format": "uri",
+                  "pattern": "^https://",
+                  "description": "上游签发的临时链接，请在有效期内直接读取。"
+                },
                 "b64_json": {
                   "type": "string",
                   "contentEncoding": "base64",
-                  "contentMediaType": "image/png",
-                  "description": "解码后即可保存为 PNG 文件。"
+                  "contentMediaType": "image/png"
+                },
+                "size": {
+                  "type": "string",
+                  "description": "上游返回的尺寸。"
+                },
+                "revised_prompt": {
+                  "type": "string",
+                  "description": "上游返回的修订提示词。"
                 }
               }
             }
@@ -4689,6 +4580,10 @@
             "format": "int64",
             "minimum": 0,
             "description": "供应商提供的创建时间，单位为 Unix 秒。供应商省略时，此字段也会省略。"
+          },
+          "usage": {
+            "type": "object",
+            "description": "供应商原生用量。字段因服务和型号而异。"
           }
         }
       },
@@ -4721,266 +4616,19 @@
           }
         }
       },
-      "AsyncImageID": {
-        "type": "string",
-        "format": "uuid",
-        "pattern": "^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$"
-      },
-      "CreateAsyncImageRequest": {
-        "type": "object",
-        "additionalProperties": false,
-        "required": [
-          "model",
-          "prompt"
-        ],
-        "properties": {
-          "model": {
-            "$ref": "#/components/schemas/CreateImageRequest/properties/model"
-          },
-          "prompt": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 32000,
-            "pattern": "\\S",
-            "description": "纯文本提示词，至少包含一个非空白字符。按 Unicode 码点计，即梦最多 800，万相最多 2100。"
-          },
-          "n": {
-            "type": "integer",
-            "minimum": 1,
-            "maximum": 4,
-            "default": 1,
-            "description": "即梦固定 1 张，万相支持 1–4 张。"
-          },
-          "size": {
-            "type": "string",
-            "description": "即梦接受省略、auto 或 1024x1024，交付 1024 方图。万相省略或 auto 时为 1280x1280。万相明确尺寸使用无前导零的十进制宽x高，面积须为 1280² 至 1440² 像素，宽高比为 1:4 至 4:1。另接受 1104x1472、1472x1104、960x1696、1696x960。",
-            "anyOf": [
-              {
-                "enum": [
-                  "auto",
-                  "1024x1024"
-                ]
-              },
-              {
-                "type": "string",
-                "pattern": "^[1-9][0-9]{2,3}x[1-9][0-9]{2,3}$",
-                "format": "wan-image-size"
-              }
-            ]
-          },
-          "quality": {
-            "type": "string",
-            "enum": [
-              "auto",
-              "low"
-            ],
-            "description": "即梦和万相均只接受省略或 auto。"
-          },
-          "response_format": {
-            "type": "string",
-            "const": "url",
-            "default": "url",
-            "description": "任务完成后从状态接口获取平台相对下载路径。"
-          },
-          "output_format": {
-            "$ref": "#/components/schemas/CreateImageRequest/properties/output_format"
-          },
-          "stream": {
-            "$ref": "#/components/schemas/CreateImageRequest/properties/stream"
-          }
-        },
-        "allOf": [
-          {
-            "if": {
-              "required": [
-                "size"
-              ],
-              "properties": {
-                "size": {
-                  "not": {
-                    "enum": [
-                      "auto",
-                      "1024x1024"
-                    ]
-                  }
-                }
-              }
-            },
-            "then": {
-              "properties": {
-                "quality": {
-                  "const": "auto"
-                },
-                "prompt": {
-                  "maxLength": 2100
-                }
-              }
-            }
-          }
-        ]
-      },
-      "AsyncImageAccepted": {
-        "type": "object",
-        "required": [
-          "id",
-          "status"
-        ],
-        "additionalProperties": false,
-        "properties": {
-          "id": {
-            "$ref": "#/components/schemas/AsyncImageID"
-          },
-          "status": {
-            "type": "string",
-            "const": "queued"
-          }
-        }
-      },
-      "AsyncImageStatus": {
-        "type": "object",
-        "additionalProperties": false,
-        "required": [
-          "id",
-          "status",
-          "expires_at"
-        ],
-        "properties": {
-          "id": {
-            "$ref": "#/components/schemas/AsyncImageID"
-          },
-          "status": {
-            "type": "string",
-            "enum": [
-              "queued",
-              "in_progress",
-              "completed",
-              "failed",
-              "review"
-            ]
-          },
-          "expires_at": {
-            "type": "integer",
-            "format": "int64",
-            "minimum": 0,
-            "description": "任务访问期限，以 Unix 秒表示。"
-          },
-          "generate_image": {
-            "type": "integer",
-            "minimum": 1,
-            "maximum": 4,
-            "description": "完成并结清的实交张数，与 data 的长度一致。"
-          },
-          "data": {
-            "type": "array",
-            "minItems": 1,
-            "maxItems": 4,
-            "uniqueItems": true,
-            "items": {
-              "type": "object",
-              "additionalProperties": false,
-              "required": [
-                "url"
-              ],
-              "properties": {
-                "url": {
-                  "type": "string",
-                  "format": "uri-reference",
-                  "pattern": "^/v1/images/tasks/[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}/files/[0-3]$"
-                }
-              }
-            }
-          }
-        },
-        "if": {
-          "properties": {
-            "status": {
-              "const": "completed"
-            }
-          }
-        },
-        "then": {
-          "required": [
-            "generate_image",
-            "data"
-          ],
-          "oneOf": [
-            {
-              "properties": {
-                "generate_image": {
-                  "const": 1
-                },
-                "data": {
-                  "minItems": 1,
-                  "maxItems": 1
-                }
-              }
-            },
-            {
-              "properties": {
-                "generate_image": {
-                  "const": 2
-                },
-                "data": {
-                  "minItems": 2,
-                  "maxItems": 2
-                }
-              }
-            },
-            {
-              "properties": {
-                "generate_image": {
-                  "const": 3
-                },
-                "data": {
-                  "minItems": 3,
-                  "maxItems": 3
-                }
-              }
-            },
-            {
-              "properties": {
-                "generate_image": {
-                  "const": 4
-                },
-                "data": {
-                  "minItems": 4,
-                  "maxItems": 4
-                }
-              }
-            }
-          ]
-        },
-        "else": {
-          "not": {
-            "anyOf": [
-              {
-                "required": [
-                  "generate_image"
-                ]
-              },
-              {
-                "required": [
-                  "data"
-                ]
-              }
-            ]
-          }
-        }
-      },
       "CreateImageEditRequest": {
         "type": "object",
         "required": [
           "model",
           "prompt",
-          "image"
+          "images"
         ],
-        "additionalProperties": false,
         "properties": {
           "model": {
             "type": "string",
             "maxLength": 200,
             "pattern": "^(?!.*\\.\\.)(?!\\.(?:/|$))(?!.*\\/\\.(?:/|$))[A-Za-z0-9_.-]+(?:/[A-Za-z0-9_.-]+)*$",
-            "description": "填写当前租户可见、绑定方舟 Seedream 5.0 Flash 的公开模型别名。"
+            "description": "已开放 OpenAI 图片编辑协议的公开模型名。"
           },
           "prompt": {
             "type": "string",
@@ -4998,7 +4646,7 @@
               "1536x1024",
               "2048x2048"
             ],
-            "description": "输出画布尺寸。省略或设为 auto 时输出 1024×1024。"
+            "description": "编辑后的输出尺寸。2048x2048 仅支持按张计价。"
           },
           "n": {
             "type": "integer",
@@ -5007,34 +4655,52 @@
           },
           "quality": {
             "type": "string",
-            "const": "auto"
+            "enum": [
+              "auto",
+              "low",
+              "medium",
+              "high"
+            ],
+            "description": "按上游型号支持的质量传值，或省略此参数。"
           },
           "response_format": {
             "type": "string",
-            "const": "b64_json",
-            "default": "b64_json"
+            "enum": [
+              "url",
+              "b64_json"
+            ],
+            "description": "按上游支持的格式选择。省略时使用上游默认值。"
           },
           "output_format": {
             "type": "string",
-            "const": "png",
-            "default": "png"
+            "const": "png"
           },
           "stream": {
             "type": "boolean",
             "const": false,
             "default": false
           },
-          "image": {
+          "mask": false,
+          "images": {
             "type": "array",
             "minItems": 1,
             "maxItems": 1,
-            "description": "参考图须为完整静态 PNG，宽和高均至少 15 像素，总像素不超过 1,048,576，宽高比例在 1:16 至 16:1 之间。",
             "items": {
-              "type": "string",
-              "pattern": "^data:image/png;base64,(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=|[A-Za-z0-9+/]{4})$",
-              "description": "PNG 文件的 data URI，使用标准 Base64 编码，内容保持在同一行。"
+              "type": "object",
+              "required": [
+                "image_url"
+              ],
+              "properties": {
+                "image_url": {
+                  "type": "string",
+                  "pattern": "^data:image/png;base64,(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=|[A-Za-z0-9+/]{4})$",
+                  "description": "PNG 文件的 data URI，使用标准 Base64 编码，内容保持在同一行。"
+                }
+              },
+              "additionalProperties": false
             }
-          }
+          },
+          "image": false
         }
       },
       "CreateResponseRequest": {
@@ -5231,167 +4897,242 @@
           "usage"
         ]
       },
-      "CreateVideoRequest": {
+      "ArkVideoRequest": {
         "type": "object",
         "required": [
           "model",
-          "prompt"
+          "content",
+          "duration",
+          "resolution",
+          "ratio",
+          "generate_audio"
         ],
-        "additionalProperties": false,
         "properties": {
           "model": {
             "type": "string",
             "maxLength": 200,
             "pattern": "^(?!.*\\.\\.)(?!\\.(?:/|$))(?!.*\\/\\.(?:/|$))[A-Za-z0-9_.-]+(?:/[A-Za-z0-9_.-]+)*$",
-            "description": "租户为视频模型发布的公开名称。"
+            "description": "填入当前租户模型广场已发布的公开别名。路径各段可由字母、数字、下划线、点或短横线组成。双点和单独的点段无效。"
           },
-          "prompt": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 1500,
-            "pattern": "\\S",
-            "description": "非空白文本。方舟保留 --resolution、--rs、--ratio、--rt、--duration、--dur、--frames 标志及其等号形式，提示词中使用这些标志会返回 400。"
-          },
-          "size": {
-            "type": "string",
-            "enum": [
-              "1280x720"
-            ],
-            "default": "1280x720"
-          },
-          "seconds": {
-            "oneOf": [
-              {
-                "type": "integer",
-                "minimum": 2,
-                "maximum": 30
+          "content": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 1,
+            "items": {
+              "type": "object",
+              "required": [
+                "type",
+                "text"
+              ],
+              "properties": {
+                "type": {
+                  "type": "string",
+                  "const": "text"
+                },
+                "text": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 1500,
+                  "pattern": "\\S"
+                }
               },
-              {
-                "type": "string",
-                "pattern": "^([2-9]|[12][0-9]|30)$"
-              }
-            ],
-            "default": 5,
-            "description": "整秒，可用数字或无前导零的十进制字符串。万相 2.6 支持 2–15 秒，方舟 Seedance 2.5 支持 4–30 秒。万相按已验证的成片秒数结算，方舟按终态实际输出视频 token 结算。"
+              "additionalProperties": false
+            }
+          },
+          "duration": {
+            "type": "integer",
+            "minimum": 4,
+            "maximum": 30
+          },
+          "resolution": {
+            "type": "string",
+            "const": "720p"
+          },
+          "ratio": {
+            "type": "string",
+            "const": "16:9"
+          },
+          "generate_audio": {
+            "type": "boolean",
+            "const": false
+          },
+          "prompt": false,
+          "seconds": false,
+          "frames": false,
+          "tools": false,
+          "callback_url": false,
+          "webhook": false,
+          "input": false,
+          "parameters": false
+        }
+      },
+      "ArkVideoAccepted": {
+        "type": "object",
+        "required": [
+          "id"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^cgt-[a-zA-Z0-9_-]{1,124}$"
           }
         }
       },
-      "VideoGenerationResponse": {
+      "ArkVideoStatus": {
         "type": "object",
         "required": [
           "id",
+          "model",
           "status"
         ],
         "properties": {
           "id": {
             "type": "string",
-            "format": "uuid"
-          },
-          "status": {
-            "type": "string",
-            "enum": [
-              "queued"
-            ]
-          }
-        }
-      },
-      "VideoStatusResponse": {
-        "type": "object",
-        "required": [
-          "id",
-          "object",
-          "model",
-          "status",
-          "created_at",
-          "expires_at",
-          "seconds",
-          "size"
-        ],
-        "properties": {
-          "id": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "object": {
-            "type": "string",
-            "enum": [
-              "video"
-            ]
+            "pattern": "^cgt-[a-zA-Z0-9_-]{1,124}$"
           },
           "model": {
             "type": "string",
-            "description": "受理的公开模型名。"
+            "description": "上游型号。"
           },
           "status": {
             "type": "string",
             "enum": [
               "queued",
-              "in_progress",
-              "review",
-              "completed",
-              "failed"
+              "running",
+              "succeeded",
+              "failed",
+              "cancelled",
+              "expired"
             ]
           },
-          "created_at": {
-            "type": "integer",
-            "format": "int64",
-            "description": "创建时间（Unix 秒）。"
-          },
-          "expires_at": {
-            "type": "integer",
-            "format": "int64",
-            "description": "访问截止时间（Unix 秒）。"
-          },
-          "seconds": {
-            "type": "string",
-            "description": "请求的时长，单位为秒，使用十进制字符串。",
-            "pattern": "^([2-9]|[12][0-9]|30)$"
-          },
-          "size": {
-            "type": "string",
-            "enum": [
-              "1280x720"
-            ]
-          },
-          "output_seconds": {
-            "type": "integer",
-            "minimum": 1,
-            "description": "任务 completed 时返回的成片时长，单位为秒。方舟按实际输出视频 token 计费。",
-            "maximum": 30
-          },
-          "content_url": {
-            "type": "string",
-            "description": "任务 completed 时返回的私有下载相对路径，须携带原 API Key。",
-            "format": "uri-reference"
-          }
-        },
-        "if": {
-          "properties": {
-            "status": {
-              "const": "completed"
+          "content": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "video_url": {
+                "type": "string",
+                "format": "uri",
+                "pattern": "^https://",
+                "description": "任务成功时返回的上游临时结果地址。"
+              }
             }
+          },
+          "usage": {
+            "type": [
+              "object",
+              "null"
+            ]
           }
-        },
-        "then": {
-          "required": [
-            "content_url",
-            "output_seconds"
-          ]
-        },
-        "else": {
-          "not": {
-            "anyOf": [
-              {
-                "required": [
-                  "content_url"
+        }
+      },
+      "WanVideoRequest": {
+        "type": "object",
+        "required": [
+          "model",
+          "input",
+          "parameters"
+        ],
+        "properties": {
+          "model": {
+            "type": "string",
+            "maxLength": 200,
+            "pattern": "^(?!.*\\.\\.)(?!\\.(?:/|$))(?!.*\\/\\.(?:/|$))[A-Za-z0-9_.-]+(?:/[A-Za-z0-9_.-]+)*$",
+            "description": "填入当前租户模型广场已发布的公开别名。路径各段可由字母、数字、下划线、点或短横线组成。双点和单独的点段无效。"
+          },
+          "input": {
+            "type": "object",
+            "required": [
+              "prompt"
+            ],
+            "properties": {
+              "prompt": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 1500,
+                "pattern": "\\S"
+              },
+              "negative_prompt": {
+                "type": "string"
+              }
+            },
+            "additionalProperties": false
+          },
+          "parameters": {
+            "type": "object",
+            "required": [
+              "size",
+              "duration"
+            ],
+            "properties": {
+              "size": {
+                "type": "string",
+                "const": "1280*720"
+              },
+              "duration": {
+                "type": "integer",
+                "minimum": 2,
+                "maximum": 15
+              },
+              "n": {
+                "type": "integer",
+                "const": 1
+              },
+              "callback_url": false,
+              "video_count": false
+            }
+          },
+          "prompt": false,
+          "seconds": false,
+          "content": false,
+          "callback_url": false,
+          "webhook": false
+        }
+      },
+      "WanVideoTask": {
+        "type": "object",
+        "required": [
+          "output"
+        ],
+        "properties": {
+          "output": {
+            "type": "object",
+            "required": [
+              "task_id",
+              "task_status"
+            ],
+            "properties": {
+              "task_id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "task_status": {
+                "type": "string",
+                "enum": [
+                  "PENDING",
+                  "RUNNING",
+                  "SUCCEEDED",
+                  "FAILED",
+                  "CANCELED"
                 ]
               },
-              {
-                "required": [
-                  "output_seconds"
-                ]
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              },
+              "video_url": {
+                "type": "string",
+                "format": "uri",
+                "pattern": "^https://",
+                "description": "任务成功时返回的上游临时结果地址。"
               }
-            ]
+            }
+          },
+          "usage": {
+            "type": "object"
           }
         }
       },
@@ -5424,13 +5165,12 @@
           "model",
           "prompt"
         ],
-        "additionalProperties": false,
         "properties": {
           "model": {
             "type": "string",
             "maxLength": 200,
             "pattern": "^(?!.*\\.\\.)(?!\\.(?:/|$))(?!.*\\/\\.(?:/|$))[A-Za-z0-9_.-]+(?:/[A-Za-z0-9_.-]+)*$",
-            "description": "填写当前租户可见、绑定方舟 Seedream 5.0 Flash 的公开模型别名。"
+            "description": "已开放 OpenAI 图片编辑协议的公开模型名。"
           },
           "prompt": {
             "type": "string",
@@ -5448,7 +5188,7 @@
               "1536x1024",
               "2048x2048"
             ],
-            "description": "输出画布尺寸。省略或设为 auto 时输出 1024×1024。"
+            "description": "编辑后的输出尺寸。2048x2048 仅支持按张计价。"
           },
           "n": {
             "type": "string",
@@ -5456,17 +5196,25 @@
           },
           "quality": {
             "type": "string",
-            "const": "auto"
+            "enum": [
+              "auto",
+              "low",
+              "medium",
+              "high"
+            ],
+            "description": "按上游型号支持的质量传值，或省略此参数。"
           },
           "response_format": {
             "type": "string",
-            "const": "b64_json",
-            "default": "b64_json"
+            "enum": [
+              "url",
+              "b64_json"
+            ],
+            "description": "按上游支持的格式选择。省略时使用上游默认值。"
           },
           "output_format": {
             "type": "string",
-            "const": "png",
-            "default": "png"
+            "const": "png"
           },
           "stream": {
             "type": "string",
@@ -5481,7 +5229,9 @@
             "type": "string",
             "format": "binary",
             "description": "上传包含 filename 的文件分段，内容为 PNG 原始字节。参考图须为完整静态 PNG，宽和高均至少 15 像素，总像素不超过 1,048,576，宽高比例在 1:16 至 16:1 之间。"
-          }
+          },
+          "mask": false,
+          "images": false
         },
         "oneOf": [
           {
@@ -5511,7 +5261,7 @@
             }
           }
         ],
-        "description": "仅包含一张已核实的 PNG。供应商提供的 Unix 秒级创建时间可选。"
+        "description": "单张编辑结果及原生用量。"
       }
     }
   }

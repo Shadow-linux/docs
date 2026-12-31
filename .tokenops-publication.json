@@ -4,11 +4,11 @@
     "Dockerfile.runtime",
     "render-docs.sh"
   ],
-  "file_count": 98,
+  "file_count": 95,
   "generator": "deploy/publish_mintlify_docs.py",
   "schema_version": 1,
   "source_path": "model-service/services/mintlify",
   "source_repository": "tokenops",
-  "source_sha": "50738516cb9360b940a8d454356565455ad8e149",
-  "tree_sha256": "f9b22f1b42bb14217f2ff2eeac602e0182795ca3afb1280540c1f2a07c398b83"
+  "source_sha": "f9f957e9424398b9eafe3c8444bd9ae1537ba349",
+  "tree_sha256": "89be1f4a6c378637a7b653be6b186fbbb70ad0ce6b0fb1be3630f3338f32fbea"
 }

@@ -1,19 +1,13 @@
 ---
-title: '/v1/images/edits'
+title: '编辑单张图片'
 openapi: 'POST /v1/images/edits'
 ---
 
-用方舟 Seedream 5.0 Flash 编辑一张静态 PNG。将 `MODEL` 设为当前租户已发布的对应模型名称，`GATEWAY` 为平台 API 地址，`API_KEY` 为有权调用该模型的成员 API Key。为本次编辑运行一次 `REQUEST_ID=$(uuidgen)`，重试时保留原值。
+选择已开放 OpenAI 图片编辑协议的模型，可按张或按 Token 计价。先确认 TokenHub 已接入该协议，并用已授权项目调用。网关保留原生 JSON 或 multipart 格式。
 
-```bash
-set -o pipefail
-curl --fail "$GATEWAY/v1/images/edits" \
-  -H "Authorization: Bearer $API_KEY" -H "Idempotency-Key: $REQUEST_ID" \
-  --form-string "model=$MODEL" --form-string "prompt=把蓝色背景改成浅绿色" \
-  --form 'image=@reference.png;type=image/png' |
-  python3 -c 'import base64,json,pathlib,sys; item=json.load(sys.stdin)["data"][0]; pathlib.Path("edited.png").write_bytes(base64.b64decode(item["b64_json"],validate=True))'
-```
+- 使用 JSON 时，将一张 PNG 编码为单行 `data:image/png;base64,...`，放在 `images[0].image_url`。
+- 使用 `multipart/form-data` 时，上传一个带文件名的 `image` 或 `image[]` 分段。两个字段只能选一个。
+- 参考图必须为静态 PNG，宽高至少 15 像素，总面积不超过 1,048,576 像素，长边最多为短边的 16 倍。请求体含编码和表单开销最多 1 MiB。
+- 仅输出一张。可选 `auto`、`1024x1024`、`1024x1536` 或 `1536x1024`，按张计价还可选 `2048x2048`。不支持远程参考链接、遮罩和流式响应。
 
-参考图每边至少 15 像素，总面积最多 1,048,576 像素，长短边之比最多 16。请求体连同表单字段最多 1 MiB。也可用 JSON 提交，`image` 为仅含一条 `data:image/png;base64,...` 的数组。远程链接、遮罩及多张参考图均不受支持。
-
-`size` 可选 `1024x1024`、`1024x1536`、`1536x1024` 或 `2048x2048`，省略或选 `auto` 均输出 1024 方图。平台按一张图预留，按验证后的单张 PNG 和受理时的人民币单价结算，输入参考图免费。重试同一笔编辑时保留原 `Idempotency-Key` 和相同参数；已受理的调用返回 409，响应头 `X-Request-Id` 给出原调用号。
+按张计价时核实图片数量。按 Token 计价时核对上游报告的文本输入、图片输入和图片输出用量。[查看生成和编辑示例](/api-reference/examples/images/openai-image)

@@ -1,21 +1,28 @@
 ---
 title: '万相 2.6 文生视频'
-description: '提交一段 2 至 15 秒的横屏视频，查询任务并下载 MP4。'
+description: '使用 DashScope 原生请求提交任务，按 output.task_id 查询。'
 ---
 
-万相 2.6 每次根据一段纯文本提示词生成一个 1280×720 MP4。提示词最多 1,500 个 Unicode 码点，时长可选 2 至 15 个整秒，默认 5 秒。`MODEL` 填写租户已发布且映射到 `wan2.6-t2v` 的模型名称。
+请先确认 TokenHub 已接入万相视频协议。将 `GATEWAY` 设为 TokenHub 服务根地址，`PROJECT_KEY` 设为项目 Key，`MODEL` 设为有权调用的万相 2.6 公开模型名。下例使用 Bash、curl、jq 和 uuidgen。
 
-将 `GATEWAY` 设为平台 API 根地址，`API_KEY` 设为你在平台创建的密钥。为这次生成保存一个幂等键。下面的请求生成一段 8 秒的视频。
+## 提交一次生成请求
 
 ```bash
 REQUEST_ID=$(uuidgen)
-curl -sS -i "$GATEWAY/v1/videos" \
-  -H "Authorization: Bearer $API_KEY" \
+ID=$(curl --fail-with-body -sS "$GATEWAY/api/v1/services/aigc/video-generation/video-synthesis" \
+  -H "Authorization: Bearer $PROJECT_KEY" -H 'Content-Type: application/json' \
   -H "Idempotency-Key: $REQUEST_ID" \
-  -H 'Content-Type: application/json' \
-  -d "$(jq -n --arg model "$MODEL" '{model:$model, prompt:"狐狸穿过林间空地，镜头平稳跟随", size:"1280x720", seconds:8}')"
+  -d "$(jq -n --arg model "$MODEL" '{
+    model: $model, input: {prompt: "夜色里的萤火虫掠过湖面"},
+    parameters: {duration: 8, size: "1280*720"}
+  }')" | jq -er '.output.task_id')
 ```
 
-受理成功返回 HTTP 202，响应中的 `id` 是平台任务号。若未收到响应，使用原幂等键和相同请求正文重试。已提交的相同请求返回 HTTP 409，从响应头 `X-Request-Id` 取回原任务号。[创建视频任务](/api-reference/endpoint/videos-generations)
+## 根据任务号查询
 
-用提交时的同一把 API Key 查询。平台先按申请时长预留费用，核实成片后按实际交付秒数结算。状态为 `completed` 时，`output_seconds` 给出实交秒数，使用同一把 Key 访问 `content_url` 下载 MP4。[查询任务](/api-reference/endpoint/videos-status) · [下载成片](/api-reference/endpoint/videos-content)
+```bash
+curl --fail-with-body -sS -H "Authorization: Bearer $PROJECT_KEY" "$GATEWAY/api/v1/tasks/$ID" \
+  | jq '{status: .output.task_status, url: .output.video_url, usage}'
+```
+
+出现 `PENDING` 或 `RUNNING` 时只需稍后重试查询。状态为 `SUCCEEDED` 后，直接访问返回的临时链接，请勿携带项目 Key。[提交参数](/api-reference/endpoint/wan-video-create) · [任务状态](/api-reference/endpoint/wan-video-status)

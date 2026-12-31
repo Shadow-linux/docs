@@ -1,48 +1,29 @@
 ---
-title: '方舟 Seedance 2.5 文生视频'
-description: '用纯文本生成 4–30 秒的 720p 无声视频，查询任务并下载 MP4。'
+title: '方舟 Seedance 2.5'
+description: '用方舟原生接口生成无声横屏视频，按任务 id 查询。'
 ---
 
-Seedance 2.5 接受纯文本提示词，输出 1280×720、16:9、24 帧/秒的无声 MP4。提交时填写 `model`、`prompt` 和视频时长 `seconds`（4–30 的整数）。`model` 使用本租户为 Seedance 2.5 发布的公开模型名。
+请先确认 TokenHub 已接入方舟视频协议。将 `GATEWAY` 设为 TokenHub 服务根地址，`PROJECT_KEY` 设为项目 Key，`MODEL` 设为有权调用的 Seedance 2.5 公开模型名。下例使用 Bash、curl、jq 和 uuidgen。
 
-### 提交、查询和下载
-
-以下 Bash 示例需要 curl 和 jq。运行前设置 `TOKENOPS_API_KEY`、`SEEDANCE_MODEL` 和 `VIDEO_REQUEST_ID`。为每次新生成选一个唯一的 `VIDEO_REQUEST_ID`，重试同一请求时保留原值。
+## 提交一次生成请求
 
 ```bash
-set -euo pipefail
-: "${TOKENOPS_API_KEY:?请设置成员 API Key}"
-: "${SEEDANCE_MODEL:?请设置本租户发布的 Seedance 2.5 模型名}"
-: "${VIDEO_REQUEST_ID:?请为本次生成设置唯一的请求标识}"
-
-api='https://api.tokenops.ai'
-auth="Authorization: Bearer $TOKENOPS_API_KEY"
-body=$(jq -n --arg model "$SEEDANCE_MODEL" \
-  '{model: $model, prompt: "镜头缓慢推进，一只纸船顺着雨后的溪水漂向石桥。", seconds: 5}')
-
-task_id=$(curl -fsS "$api/v1/videos" -H "$auth" \
-  -H "Idempotency-Key: $VIDEO_REQUEST_ID" -H 'Content-Type: application/json' \
-  --data "$body" | jq -er '.id')
-printf '任务 ID：%s\n' "$task_id"
-
-while true; do
-  task=$(curl -fsS "$api/v1/videos/$task_id" -H "$auth")
-  status=$(jq -er '.status' <<<"$task")
-  case "$status" in
-    queued|in_progress) sleep 10 ;;
-    completed)
-      content_path=$(jq -er '.content_url' <<<"$task")
-      curl -fsS "$api$content_path" -H "$auth" --output "$task_id.mp4"
-      printf '已保存 %s.mp4\n' "$task_id"
-      break
-      ;;
-    *) printf '任务 %s 当前状态为 %s\n' "$task_id" "$status" >&2; exit 1 ;;
-  esac
-done
+REQUEST_ID=$(uuidgen)
+TASKS="$GATEWAY/api/v3/contents/generations/tasks"
+ID=$(curl --fail-with-body -sS "$TASKS" \
+  -H "Authorization: Bearer $PROJECT_KEY" -H 'Content-Type: application/json' \
+  -H "Idempotency-Key: $REQUEST_ID" \
+  -d "$(jq -n --arg model "$MODEL" '{
+    model: $model, content: [{type: "text", text: "清晨的山谷里云雾缓缓散开"}],
+    duration: 5, resolution: "720p", ratio: "16:9", generate_audio: false
+  }')" | jq -er '.id')
 ```
 
-提交成功返回 HTTP 202 和任务 `id`。重复提交相同请求若返回 HTTP 409 和 `request_already_submitted`，可从响应头 `X-Request-Id` 取回原任务 ID 继续查询。完成时，查询结果的 `output_seconds` 是成片时长，`content_url` 是下载路径。请在提交后 24 小时内用同一把 API Key 下载。
+## 根据任务号查询
 
-### 人民币计费
+```bash
+curl --fail-with-body -sS -H "Authorization: Bearer $PROJECT_KEY" "$TASKS/$ID" \
+  | jq '{status, url: .content.video_url, usage, error}'
+```
 
-受理时按申请时长每秒估算 21,600 个输出 token。例如申请 5 秒会预留 108,000 个 token 对应的人民币金额，单价取本租户已发布的模型价目。成功后按同一任务的方舟终态回执 `usage.completion_tokens` 和受理时的单价结算。若实际用量超出预留、用量缺失或回执冲突，任务显示 `review`，保留预留待核对。可继续用原任务 ID 查询。供应商明确确认失败且无费用时，平台释放预留。[方舟视频任务用量](https://docs.volcengine.com/docs/ark/get-video-generation-task-api?lang=zh)
+出现 `queued` 或 `running` 时只需稍后重试查询。状态为 `succeeded` 后，直接访问返回的临时链接，请勿携带项目 Key。[提交参数](/api-reference/endpoint/ark-video-create) · [任务状态](/api-reference/endpoint/ark-video-status)

@@ -1,0 +1,10 @@
+---
+title: '方舟 · 查询视频任务'
+openapi: 'GET /api/v3/contents/generations/tasks/{id}'
+---
+
+通过提交任务时的设备绑定和凭据查询。路径参数 `id` 取自[提交响应](/api-reference/endpoint/ark-video-create)的 `id`，以 `cgt-` 开头。不要添加查询参数。
+
+`status` 为 `queued` 或 `running` 时稍后再查询。成功时 `status` 为 `succeeded`，上游临时链接在 `content.video_url`。及时保存结果，访问链接时不要携带项目 Key。平台按上游回执中的输出视频 Token 结算。收到 `failed`、`cancelled` 或 `expired` 时停止轮询并检查上游返回的信息。费用以账单核对结果为准。
+
+404 表示任务不存在、已过期或归属不匹配。遇到 503 且响应带有 `Retry-After` 时，按提示重试查询。

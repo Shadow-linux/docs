@@ -1,0 +1,14 @@
+---
+title: '万相 · 提交视频任务'
+openapi: 'POST /api/v1/services/aigc/video-generation/video-synthesis'
+---
+
+先确认 TokenHub 已接入该协议，并选择项目可用的万相 2.6 文生视频模型。用 DashScope 原生结构提交一段不超过 1,500 个字符的 `input.prompt`，可附加 `input.negative_prompt`。
+
+`parameters.size` 固定为 `1280*720`，`parameters.duration` 为 2 至 15 的整数，单位为秒。每次只生成一段视频。网关调用 DashScope 时设置异步提交请求头。
+
+HTTP 200 表示上游已受理。保存 `output.task_id` 用于[查询任务](/api-reference/endpoint/wan-video-status)。每次新生成使用不同的幂等键。
+
+如果没有收到首次响应，保留相同的身份、幂等键和请求内容重试。收到 409 且错误码为 `request_already_submitted` 时，可从 `output.task_id` 取回已登记、仍在有效期内的任务号。尚未登记任务号时，响应不含该字段。请求内容冲突不会返回任务号，平台调用号也不能用于原生任务查询。
+
+[查看完整示例](/api-reference/examples/videos/qwen)

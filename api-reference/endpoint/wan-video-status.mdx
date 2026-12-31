@@ -1,0 +1,12 @@
+---
+title: '万相 · 查询视频任务'
+openapi: 'GET /api/v1/tasks/{id}'
+---
+
+通过提交任务时的设备绑定和凭据查询。路径参数 `id` 取自[提交响应](/api-reference/endpoint/wan-video-create)中的 `output.task_id`。不要添加查询参数。
+
+`output.task_status` 为 `PENDING` 或 `RUNNING` 时稍后再查询。成功时状态为 `SUCCEEDED`，直接从 `output.video_url` 获取结果。链接有时效，访问时不要附带项目 Key。平台按回执中的 `usage.output_video_duration` 结算实际成片秒数。
+
+收到 `FAILED` 或 `CANCELED` 时停止轮询，查看 `output.code` 和 `output.message`。若回执不足以确认费用，原预占会保留至核对完成。
+
+404 表示任务不存在、已过期或归属不匹配。遇到 503 且响应带有 `Retry-After` 时，按提示重试查询。
