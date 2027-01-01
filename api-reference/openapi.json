@@ -704,7 +704,7 @@
                 "seedream": {
                   "summary": "方舟单张图片链接",
                   "value": {
-                    "model": "images/seedream-flash",
+                    "model": "seedream-flash",
                     "prompt": "一座悬浮在云海里的灯塔",
                     "response_format": "url"
                   }
@@ -712,7 +712,7 @@
                 "azure": {
                   "summary": "Azure GPT Image",
                   "value": {
-                    "model": "images/illustration",
+                    "model": "illustration",
                     "prompt": "雨后的山谷，水彩风格",
                     "size": "1024x1024",
                     "quality": "medium"
@@ -721,7 +721,7 @@
                 "qwen": {
                   "summary": "千问批量文生图",
                   "value": {
-                    "model": "images/qwen-illustration",
+                    "model": "qwen-illustration",
                     "prompt": "一套风格统一的茶叶包装",
                     "size": "1024x1024",
                     "n": 2,
@@ -780,7 +780,7 @@
             }
           },
           "400": {
-            "description": "本地参数或幂等键无效、绑定无法满足所选参数，或 token 模型的提示词 UTF-8 字节数超过输入上限时，不产生预留。图片 Token 路由返回上游 400 时，已产生的预留进入核对。",
+            "description": "请求格式、模型名或幂等键无效，或启用了不支持的图片流式响应。",
             "content": {
               "application/json": {
                 "schema": {
@@ -849,7 +849,7 @@
             }
           },
           "413": {
-            "description": "JSON 请求体超过 1 MiB。",
+            "description": "云端网关接收的媒体请求体超过 32 MiB。",
             "content": {
               "application/json": {
                 "schema": {
@@ -859,7 +859,7 @@
             }
           },
           "422": {
-            "description": "公开模型未配置本次同步生图调用可用的计价方案。",
+            "description": "缺少适用的按张或按 Token 计费方案，或使用了未定价的 web_search 工具。",
             "content": {
               "application/json": {
                 "schema": {
@@ -926,7 +926,7 @@
         "tags": [
           "Images"
         ],
-        "summary": "用单张参考 PNG 编辑图片",
+        "summary": "同步编辑图片",
         "description": "选择已开放 OpenAI 图片编辑协议的模型，可按张或按 Token 计价。以 JSON 或 multipart/form-data 提交，网关保留原请求格式。请先确认 TokenHub 已接入此协议并授权该模型。应用向 TokenHub 提交项目 Key，云端网关仅接受设备转发。",
         "security": [
           {
@@ -935,14 +935,14 @@
         ],
         "requestBody": {
           "required": true,
-          "description": "仅接受一张静态 PNG。每边至少 15 像素，总像素不超过 1,048,576，长边最多为短边的 16 倍。请求体含表单和编码开销最多 1 MiB。",
+          "description": "参考图、遮罩和输出选项按型号要求填写。云端网关接收的请求体含表单和编码开销最多 32 MiB。",
           "content": {
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/CreateImageEditRequest"
               },
               "example": {
-                "model": "images/illustration",
+                "model": "illustration",
                 "prompt": "把参考图的灰色渐变改成蓝色渐变",
                 "images": [
                   {
@@ -954,21 +954,13 @@
             "multipart/form-data": {
               "schema": {
                 "$ref": "#/components/schemas/CreateImageEditForm"
-              },
-              "encoding": {
-                "image": {
-                  "contentType": "image/png"
-                },
-                "image[]": {
-                  "contentType": "image/png"
-                }
               }
             }
           }
         },
         "responses": {
           "200": {
-            "description": "返回上游原生响应和一张编辑结果。",
+            "description": "返回原生图片结果和可用的用量字段。",
             "headers": {
               "X-Request-Id": {
                 "description": "平台调用号，用于查询本次调用的账单。",
@@ -1009,15 +1001,15 @@
             }
           },
           "400": {
-            "description": "请求字段、幂等键或参考图无效。远程 URL、对象路径、多个参考图、mask、流式响应和重复表单分段都会在预留前被拒绝。",
+            "description": "请求格式、模型名或幂等键无效，或启用了不支持的图片流式响应。",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/CreateImageError"
                 },
                 "examples": {
-                  "invalid_reference": {
-                    "summary": "提交远程图片地址或多张图片",
+                  "invalid_form": {
+                    "summary": "重复提交 model 表单分段",
                     "value": {
                       "error": {
                         "code": "invalid_image_request",
@@ -1089,7 +1081,7 @@
             }
           },
           "413": {
-            "description": "JSON 或 multipart 请求体总大小超过 1 MiB。",
+            "description": "云端网关接收的媒体请求体超过 32 MiB。",
             "content": {
               "application/json": {
                 "schema": {
@@ -1099,7 +1091,7 @@
             }
           },
           "422": {
-            "description": "模型缺少适用的图片 Token 计价方案。",
+            "description": "缺少适用的按张或按 Token 计费方案，或使用了未定价的 web_search 工具。",
             "content": {
               "application/json": {
                 "schema": {
@@ -1195,8 +1187,8 @@
         "tags": [
           "Videos"
         ],
-        "summary": "提交方舟 Seedance文生视频任务",
-        "description": "使用原生 JSON 提交单条文本生成任务，按 id 查询。请先确认 TokenHub 已接入此协议并授权该模型。应用向 TokenHub 提交项目 Key，云端网关仅接受设备转发。",
+        "summary": "提交方舟视频任务",
+        "description": "向 TokenHub 提交项目 Key 和已授权的公开模型名。按上游型号使用原生 JSON 参数，提交成功后保存 id 查询任务。云端网关仅接受设备转发。",
         "security": [
           {
             "bearerAuth": []
@@ -1223,7 +1215,7 @@
                 "$ref": "#/components/schemas/ArkVideoRequest"
               },
               "example": {
-                "model": "videos/seedance",
+                "model": "seedance",
                 "content": [
                   {
                     "type": "text",
@@ -1253,7 +1245,7 @@
             }
           },
           "400": {
-            "description": "输入无效，或模型、规格与该协议不匹配。",
+            "description": "请求格式、模型名或幂等键无效，接口与模型不匹配，或设置了外部回调。",
             "content": {
               "application/json": {
                 "schema": {
@@ -1316,7 +1308,7 @@
                       "properties": {
                         "id": {
                           "type": "string",
-                          "pattern": "^cgt-[a-zA-Z0-9_-]{1,124}$"
+                          "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$"
                         }
                       }
                     }
@@ -1333,7 +1325,7 @@
             }
           },
           "413": {
-            "description": "请求体超过 1 MiB。",
+            "description": "云端网关接收的媒体请求体超过 32 MiB。",
             "content": {
               "application/json": {
                 "schema": {
@@ -1391,7 +1383,7 @@
         "tags": [
           "Videos"
         ],
-        "summary": "查询方舟 Seedance任务",
+        "summary": "查询方舟视频任务",
         "description": "请通过原设备绑定和同一凭据查询。成功时直接使用上游返回的结果链接，请勿将鉴权头带到该链接。请先确认 TokenHub 已接入此协议并授权该模型。应用向 TokenHub 提交项目 Key，云端网关仅接受设备转发。",
         "security": [
           {
@@ -1406,7 +1398,7 @@
             "description": "提交回执中的 id。",
             "schema": {
               "type": "string",
-              "pattern": "^cgt-[a-zA-Z0-9_-]{1,124}$"
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$"
             }
           }
         ],
@@ -1500,8 +1492,8 @@
         "tags": [
           "Videos"
         ],
-        "summary": "提交万相 DashScope文生视频任务",
-        "description": "使用原生 JSON 提交单条文本生成任务，按 output.task_id 查询。请先确认 TokenHub 已接入此协议并授权该模型。应用向 TokenHub 提交项目 Key，云端网关仅接受设备转发。",
+        "summary": "提交百炼 DashScope 视频任务",
+        "description": "向 TokenHub 提交项目 Key 和已授权的公开模型名。按上游型号使用原生 JSON 参数，提交成功后保存 output.task_id 查询任务。云端网关仅接受设备转发。",
         "security": [
           {
             "bearerAuth": []
@@ -1528,7 +1520,7 @@
                 "$ref": "#/components/schemas/WanVideoRequest"
               },
               "example": {
-                "model": "videos/wan",
+                "model": "wan",
                 "input": {
                   "prompt": "夜色里的萤火虫掠过湖面"
                 },
@@ -1558,7 +1550,7 @@
             }
           },
           "400": {
-            "description": "输入无效，或模型、规格与该协议不匹配。",
+            "description": "请求格式、模型名或幂等键无效，接口与模型不匹配，或设置了外部回调。",
             "content": {
               "application/json": {
                 "schema": {
@@ -1627,7 +1619,7 @@
                           "properties": {
                             "task_id": {
                               "type": "string",
-                              "format": "uuid"
+                              "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$"
                             }
                           }
                         }
@@ -1648,7 +1640,7 @@
             }
           },
           "413": {
-            "description": "请求体超过 1 MiB。",
+            "description": "云端网关接收的媒体请求体超过 32 MiB。",
             "content": {
               "application/json": {
                 "schema": {
@@ -1706,7 +1698,7 @@
         "tags": [
           "Videos"
         ],
-        "summary": "查询万相 DashScope任务",
+        "summary": "查询百炼 DashScope 视频任务",
         "description": "请通过原设备绑定和同一凭据查询。成功时直接使用上游返回的结果链接，请勿将鉴权头带到该链接。请先确认 TokenHub 已接入此协议并授权该模型。应用向 TokenHub 提交项目 Key，云端网关仅接受设备转发。",
         "security": [
           {
@@ -1721,7 +1713,7 @@
             "description": "提交回执中的 output.task_id。",
             "schema": {
               "type": "string",
-              "format": "uuid"
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$"
             }
           }
         ],
@@ -4434,98 +4426,54 @@
       "CreateImageRequest": {
         "type": "object",
         "required": [
-          "model",
-          "prompt"
+          "model"
         ],
         "properties": {
           "model": {
             "type": "string",
             "maxLength": 200,
             "pattern": "^(?!.*\\.\\.)(?!\\.(?:/|$))(?!.*\\/\\.(?:/|$))[A-Za-z0-9_.-]+(?:/[A-Za-z0-9_.-]+)*$",
-            "description": "填入当前租户模型广场已发布的公开别名。路径各段可由字母、数字、下划线、点或短横线组成。双点和单独的点段无效。"
+            "description": "填写当前项目可见、已开放对应协议的公开模型名。"
           },
           "prompt": {
             "type": "string",
-            "minLength": 1,
-            "maxLength": 32000,
-            "pattern": "\\S",
-            "description": "至少包含一个非空白字符，最多 32000 个 Unicode 码点。按 token 计价时，提示词的 UTF-8 字节数还须在模型发布的 context_tokens 上限内。"
-          },
-          "n": {
-            "type": "integer",
-            "minimum": 1,
-            "maximum": 10,
-            "default": 1,
-            "description": "单次最多 10 张。按张计价时，size 省略、取 auto 或 2048x2048 均最多 4 张。实际张数以模型能力和设备目录为准。整批不超过 16,777,216 像素。"
+            "description": "提示词。按所选型号的原生要求填写。"
           },
           "size": {
             "type": "string",
-            "enum": [
-              "auto",
-              "1024x1024",
-              "1024x1536",
-              "1536x1024",
-              "2048x2048"
-            ],
-            "description": "是否支持某个尺寸取决于具体上游。2048x2048 仅支持按张计价。"
+            "description": "输出尺寸，填写上游支持的值。"
+          },
+          "n": {
+            "type": "integer",
+            "description": "请求生成的张数。可用范围由具体型号决定。"
           },
           "quality": {
             "type": "string",
-            "enum": [
-              "auto",
-              "low",
-              "medium",
-              "high"
-            ],
-            "description": "按上游型号支持的质量传值，或省略此参数。"
+            "description": "按型号选择输出质量。"
           },
           "response_format": {
             "type": "string",
-            "enum": [
-              "url",
-              "b64_json"
-            ],
-            "description": "按上游支持的格式选择。省略时使用上游默认值。"
+            "description": "如 url 或 b64_json，以型号支持的格式为准。"
           },
           "output_format": {
             "type": "string",
-            "const": "png"
+            "description": "输出图像的格式，按型号填写。"
           },
           "stream": {
             "type": "boolean",
             "const": false
           },
-          "image": false,
-          "images": false,
-          "mask": false,
-          "input": false,
-          "parameters": false
-        },
-        "allOf": [
-          {
-            "if": {
-              "required": [
-                "size"
-              ],
-              "properties": {
-                "size": {
-                  "const": "2048x2048"
-                }
-              }
-            },
-            "then": {
-              "properties": {
-                "n": {
-                  "maximum": 4
-                },
-                "quality": {
-                  "const": "auto"
-                }
-              }
+          "image": {
+            "description": "参考图。按所选型号使用链接、内嵌数据或数组。"
+          },
+          "images": {
+            "type": "array",
+            "items": {
+              "description": "上游支持的参考图，如带 image_url 的对象。"
             }
           }
-        ],
-        "description": "按所选服务传原生参数。仅支持纯文本提示词，参考图请用编辑接口。"
+        },
+        "description": "使用所选型号支持的原生参数和扩展字段。网关按提交路径选路，只接受同步结果。不支持 web_search。"
       },
       "CreateImageResponse": {
         "type": "object",
@@ -4536,7 +4484,6 @@
           "data": {
             "type": "array",
             "minItems": 1,
-            "maxItems": 10,
             "description": "上游返回的各张图片及其可选元数据。",
             "items": {
               "type": "object",
@@ -4562,7 +4509,7 @@
                 "b64_json": {
                   "type": "string",
                   "contentEncoding": "base64",
-                  "contentMediaType": "image/png"
+                  "description": "供应商返回的图片数据，按 Base64 解码。"
                 },
                 "size": {
                   "type": "string",
@@ -4619,89 +4566,54 @@
       "CreateImageEditRequest": {
         "type": "object",
         "required": [
-          "model",
-          "prompt",
-          "images"
+          "model"
         ],
         "properties": {
           "model": {
             "type": "string",
             "maxLength": 200,
             "pattern": "^(?!.*\\.\\.)(?!\\.(?:/|$))(?!.*\\/\\.(?:/|$))[A-Za-z0-9_.-]+(?:/[A-Za-z0-9_.-]+)*$",
-            "description": "已开放 OpenAI 图片编辑协议的公开模型名。"
+            "description": "填写当前项目可见、已开放对应协议的公开模型名。"
           },
           "prompt": {
             "type": "string",
-            "minLength": 1,
-            "maxLength": 32000,
-            "pattern": "\\S",
-            "description": "编辑提示词，最多 32,000 个 Unicode 字符，至少包含一个非空白字符。"
+            "description": "提示词。按所选型号的原生要求填写。"
           },
           "size": {
             "type": "string",
-            "enum": [
-              "auto",
-              "1024x1024",
-              "1024x1536",
-              "1536x1024",
-              "2048x2048"
-            ],
-            "description": "编辑后的输出尺寸。2048x2048 仅支持按张计价。"
+            "description": "输出尺寸，填写上游支持的值。"
           },
           "n": {
             "type": "integer",
-            "const": 1,
-            "default": 1
+            "description": "请求生成的张数。可用范围由具体型号决定。"
           },
           "quality": {
             "type": "string",
-            "enum": [
-              "auto",
-              "low",
-              "medium",
-              "high"
-            ],
-            "description": "按上游型号支持的质量传值，或省略此参数。"
+            "description": "按型号选择输出质量。"
           },
           "response_format": {
             "type": "string",
-            "enum": [
-              "url",
-              "b64_json"
-            ],
-            "description": "按上游支持的格式选择。省略时使用上游默认值。"
+            "description": "如 url 或 b64_json，以型号支持的格式为准。"
           },
           "output_format": {
             "type": "string",
-            "const": "png"
+            "description": "输出图像的格式，按型号填写。"
           },
           "stream": {
             "type": "boolean",
-            "const": false,
-            "default": false
+            "const": false
           },
-          "mask": false,
+          "image": {
+            "description": "参考图。按所选型号使用链接、内嵌数据或数组。"
+          },
           "images": {
             "type": "array",
-            "minItems": 1,
-            "maxItems": 1,
             "items": {
-              "type": "object",
-              "required": [
-                "image_url"
-              ],
-              "properties": {
-                "image_url": {
-                  "type": "string",
-                  "pattern": "^data:image/png;base64,(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=|[A-Za-z0-9+/]{4})$",
-                  "description": "PNG 文件的 data URI，使用标准 Base64 编码，内容保持在同一行。"
-                }
-              },
-              "additionalProperties": false
+              "description": "上游支持的参考图，如带 image_url 的对象。"
             }
-          },
-          "image": false
-        }
+          }
+        },
+        "description": "使用所选型号支持的原生参数和扩展字段。网关按提交路径选路，只接受同步结果。不支持 web_search。"
       },
       "CreateResponseRequest": {
         "type": "object",
@@ -4900,71 +4812,42 @@
       "ArkVideoRequest": {
         "type": "object",
         "required": [
-          "model",
-          "content",
-          "duration",
-          "resolution",
-          "ratio",
-          "generate_audio"
+          "model"
         ],
         "properties": {
           "model": {
             "type": "string",
             "maxLength": 200,
             "pattern": "^(?!.*\\.\\.)(?!\\.(?:/|$))(?!.*\\/\\.(?:/|$))[A-Za-z0-9_.-]+(?:/[A-Za-z0-9_.-]+)*$",
-            "description": "填入当前租户模型广场已发布的公开别名。路径各段可由字母、数字、下划线、点或短横线组成。双点和单独的点段无效。"
+            "description": "填写当前项目可见、已开放对应协议的公开模型名。"
           },
           "content": {
             "type": "array",
-            "minItems": 1,
-            "maxItems": 1,
             "items": {
-              "type": "object",
-              "required": [
-                "type",
-                "text"
-              ],
-              "properties": {
-                "type": {
-                  "type": "string",
-                  "const": "text"
-                },
-                "text": {
-                  "type": "string",
-                  "minLength": 1,
-                  "maxLength": 1500,
-                  "pattern": "\\S"
-                }
-              },
-              "additionalProperties": false
-            }
+              "type": "object"
+            },
+            "description": "方舟原生内容块，按型号传入提示词或素材。"
           },
           "duration": {
             "type": "integer",
-            "minimum": 4,
-            "maximum": 30
+            "description": "请求时长，单位为秒。是否支持自动时长及其取值由具体型号决定。"
           },
           "resolution": {
             "type": "string",
-            "const": "720p"
+            "description": "分辨率档位，按具体型号填写。"
           },
           "ratio": {
             "type": "string",
-            "const": "16:9"
+            "description": "视频画幅。"
           },
           "generate_audio": {
             "type": "boolean",
-            "const": false
+            "description": "若型号支持，可选择是否生成声音。"
           },
-          "prompt": false,
-          "seconds": false,
-          "frames": false,
-          "tools": false,
           "callback_url": false,
-          "webhook": false,
-          "input": false,
-          "parameters": false
-        }
+          "webhook": false
+        },
+        "description": "保留所选型号的原生生成参数。平台按上游实际输出 Token 结算，请勿启用未定价的工具。"
       },
       "ArkVideoAccepted": {
         "type": "object",
@@ -4974,7 +4857,7 @@
         "properties": {
           "id": {
             "type": "string",
-            "pattern": "^cgt-[a-zA-Z0-9_-]{1,124}$"
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$"
           }
         }
       },
@@ -4988,7 +4871,7 @@
         "properties": {
           "id": {
             "type": "string",
-            "pattern": "^cgt-[a-zA-Z0-9_-]{1,124}$"
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$"
           },
           "model": {
             "type": "string",
@@ -5023,72 +4906,65 @@
             "type": [
               "object",
               "null"
-            ]
+            ],
+            "description": "成功时按 completion_tokens 结算。若包含 total_tokens，两者应一致。"
           }
         }
       },
       "WanVideoRequest": {
         "type": "object",
         "required": [
-          "model",
-          "input",
-          "parameters"
+          "model"
         ],
         "properties": {
           "model": {
             "type": "string",
             "maxLength": 200,
             "pattern": "^(?!.*\\.\\.)(?!\\.(?:/|$))(?!.*\\/\\.(?:/|$))[A-Za-z0-9_.-]+(?:/[A-Za-z0-9_.-]+)*$",
-            "description": "填入当前租户模型广场已发布的公开别名。路径各段可由字母、数字、下划线、点或短横线组成。双点和单独的点段无效。"
+            "description": "填写当前项目可见、已开放对应协议的公开模型名。"
           },
           "input": {
             "type": "object",
-            "required": [
-              "prompt"
-            ],
             "properties": {
               "prompt": {
                 "type": "string",
-                "minLength": 1,
-                "maxLength": 1500,
-                "pattern": "\\S"
+                "description": "文生视频提示词。"
               },
               "negative_prompt": {
-                "type": "string"
+                "type": "string",
+                "description": "反向提示词。"
               }
             },
-            "additionalProperties": false
+            "description": "按型号传入提示词、参考素材或其他原生字段。"
           },
           "parameters": {
             "type": "object",
-            "required": [
-              "size",
-              "duration"
-            ],
             "properties": {
               "size": {
                 "type": "string",
-                "const": "1280*720"
+                "description": "原生宽高参数。仅在型号支持时传入。"
               },
               "duration": {
                 "type": "integer",
-                "minimum": 2,
-                "maximum": 15
+                "description": "请求时长，单位为秒。是否支持自动时长及其取值由具体型号决定。"
               },
-              "n": {
-                "type": "integer",
-                "const": 1
+              "resolution": {
+                "type": "string",
+                "description": "分辨率档位，按具体型号填写。"
+              },
+              "ratio": {
+                "type": "string",
+                "description": "视频画幅。"
               },
               "callback_url": false,
-              "video_count": false
-            }
+              "webhook": false
+            },
+            "description": "具体型号决定使用 size 或 resolution 等参数，网关不转换。"
           },
-          "prompt": false,
-          "seconds": false,
-          "content": false,
           "callback_url": false,
           "webhook": false
-        }
+        },
+        "description": "保留百炼 DashScope 的原生生成参数。按可核对的实际秒数与规格计费，当前按单段成片结算。"
       },
       "WanVideoTask": {
         "type": "object",
@@ -5105,7 +4981,7 @@
             "properties": {
               "task_id": {
                 "type": "string",
-                "format": "uuid"
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$"
               },
               "task_status": {
                 "type": "string",
@@ -5132,7 +5008,8 @@
             }
           },
           "usage": {
-            "type": "object"
+            "type": "object",
+            "description": "核对实际时长和计价规格，输入视频与输出视频可分别定价。"
           }
         }
       },
@@ -5162,59 +5039,38 @@
       "CreateImageEditForm": {
         "type": "object",
         "required": [
-          "model",
-          "prompt"
+          "model"
         ],
         "properties": {
           "model": {
             "type": "string",
             "maxLength": 200,
             "pattern": "^(?!.*\\.\\.)(?!\\.(?:/|$))(?!.*\\/\\.(?:/|$))[A-Za-z0-9_.-]+(?:/[A-Za-z0-9_.-]+)*$",
-            "description": "已开放 OpenAI 图片编辑协议的公开模型名。"
+            "description": "填写当前项目可见、已开放对应协议的公开模型名。"
           },
           "prompt": {
             "type": "string",
-            "minLength": 1,
-            "maxLength": 32000,
-            "pattern": "\\S",
-            "description": "编辑提示词，最多 32,000 个 Unicode 字符，至少包含一个非空白字符。"
+            "description": "提示词。按所选型号的原生要求填写。"
           },
           "size": {
             "type": "string",
-            "enum": [
-              "auto",
-              "1024x1024",
-              "1024x1536",
-              "1536x1024",
-              "2048x2048"
-            ],
-            "description": "编辑后的输出尺寸。2048x2048 仅支持按张计价。"
+            "description": "输出尺寸，填写上游支持的值。"
           },
           "n": {
             "type": "string",
-            "const": "1"
+            "description": "请求生成的张数。可用范围由具体型号决定。"
           },
           "quality": {
             "type": "string",
-            "enum": [
-              "auto",
-              "low",
-              "medium",
-              "high"
-            ],
-            "description": "按上游型号支持的质量传值，或省略此参数。"
+            "description": "按型号选择输出质量。"
           },
           "response_format": {
             "type": "string",
-            "enum": [
-              "url",
-              "b64_json"
-            ],
-            "description": "按上游支持的格式选择。省略时使用上游默认值。"
+            "description": "如 url 或 b64_json，以型号支持的格式为准。"
           },
           "output_format": {
             "type": "string",
-            "const": "png"
+            "description": "输出图像的格式，按型号填写。"
           },
           "stream": {
             "type": "string",
@@ -5223,45 +5079,27 @@
           "image": {
             "type": "string",
             "format": "binary",
-            "description": "上传包含 filename 的文件分段，内容为 PNG 原始字节。参考图须为完整静态 PNG，宽和高均至少 15 像素，总像素不超过 1,048,576，宽高比例在 1:16 至 16:1 之间。"
+            "description": "按上游要求上传参考图。"
           },
           "image[]": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "binary",
+              "description": "按上游要求上传参考图。"
+            }
+          },
+          "mask": {
             "type": "string",
             "format": "binary",
-            "description": "上传包含 filename 的文件分段，内容为 PNG 原始字节。参考图须为完整静态 PNG，宽和高均至少 15 像素，总像素不超过 1,048,576，宽高比例在 1:16 至 16:1 之间。"
-          },
-          "mask": false,
-          "images": false
-        },
-        "oneOf": [
-          {
-            "required": [
-              "image"
-            ]
-          },
-          {
-            "required": [
-              "image[]"
-            ]
+            "description": "若该型号支持，可上传遮罩。"
           }
-        ]
+        },
+        "description": "使用所选型号支持的原生参数和扩展字段。网关按提交路径选路，只接受同步结果。不支持 web_search。"
       },
       "CreateImageEditResponse": {
-        "allOf": [
-          {
-            "$ref": "#/components/schemas/CreateImageResponse"
-          },
-          {
-            "type": "object",
-            "properties": {
-              "data": {
-                "type": "array",
-                "maxItems": 1
-              }
-            }
-          }
-        ],
-        "description": "单张编辑结果及原生用量。"
+        "$ref": "#/components/schemas/CreateImageResponse",
+        "description": "编辑后的图片及上游原生用量。"
       }
     }
   }

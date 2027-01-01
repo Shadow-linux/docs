@@ -13,4 +13,4 @@ curl --fail-with-body -sS "$GATEWAY/v1/images/generations" \
   }')" | jq -er '.data[].url'
 ```
 
-直接使用返回的临时链接，下载时不要携带项目 Key。选择 `b64_json` 时请将 `n` 设为 1，并从 `data[0].b64_json` 读取结果。[查看批量限制](/api-reference/endpoint/images-generations)
+直接使用返回的临时链接，下载时不要携带项目 Key。若型号支持内嵌响应，可按其要求选择 `b64_json`，从 `data` 数组逐项读取并解码。[图片生成参数](/api-reference/endpoint/images-generations)

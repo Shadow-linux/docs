@@ -1,13 +1,12 @@
 ---
-title: '编辑单张图片'
+title: '同步编辑图片'
 openapi: 'POST /v1/images/edits'
 ---
 
 选择已开放 OpenAI 图片编辑协议的模型，可按张或按 Token 计价。先确认 TokenHub 已接入该协议，并用已授权项目调用。网关保留原生 JSON 或 multipart 格式。
 
-- 使用 JSON 时，将一张 PNG 编码为单行 `data:image/png;base64,...`，放在 `images[0].image_url`。
-- 使用 `multipart/form-data` 时，上传一个带文件名的 `image` 或 `image[]` 分段。两个字段只能选一个。
-- 参考图必须为静态 PNG，宽高至少 15 像素，总面积不超过 1,048,576 像素，长边最多为短边的 16 倍。请求体含编码和表单开销最多 1 MiB。
-- 仅输出一张。可选 `auto`、`1024x1024`、`1024x1536` 或 `1536x1024`，按张计价还可选 `2048x2048`。不支持远程参考链接、遮罩和流式响应。
+- 使用 JSON 时，按型号提交参考图。例如将 PNG 编码为 `data:image/png;base64,...`，放在 `images[0].image_url`。
+- 使用 `multipart/form-data` 时，可按上游要求用 `image` 或 `image[]` 上传参考图。参考图数量、格式、遮罩及输出规格由具体型号决定。云端网关不会主动获取参考图链接。
+- 云端网关接收的请求体含编码和表单开销最多 32 MiB。请勿重复提交 `model`、`n`、`stream` 或 `tools` 控制字段。只支持同步响应，不接受 `web_search`。
 
-按张计价时核实图片数量。按 Token 计价时核对上游报告的文本输入、图片输入和图片输出用量。[查看生成和编辑示例](/api-reference/examples/images/openai-image)
+按张计价时核实生成张数和已定价的参考图数量，有像素阶梯时还要核对输出尺寸。按 Token 计价时核对上游报告的文本输入、图片输入和图片输出用量。[查看生成和编辑示例](/api-reference/examples/images/openai-image)

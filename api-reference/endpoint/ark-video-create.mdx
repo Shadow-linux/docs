@@ -3,9 +3,9 @@ title: '方舟 · 提交视频任务'
 openapi: 'POST /api/v3/contents/generations/tasks'
 ---
 
-先确认 TokenHub 已接入该协议，并选择项目可用的 Seedance 2.5 模型。将一段 1 至 1,500 个字符的提示词放在 `content[0].text`，类型为 `text`。
+选择 TokenHub 项目已授权、目录协议为 `ark` 的视频模型。按方舟原生结构提交 `content`，例如将提示词放在类型为 `text` 的内容块中。
 
-`duration` 为 4 至 30 的整数，单位为秒。必须指定 `resolution: "720p"`、`ratio: "16:9"`、`generate_audio: false`。请勿在提示词内放入分辨率、比例、时长或帧数控制指令。当前支持生成一个无声 MP4，不支持工具、回调或草稿。
+`duration`、`resolution`、`ratio`、`generate_audio` 等参数按所选型号填写。网关保留用户选择，不强制使用示例中的时长、画幅或分辨率。平台按上游实际输出 Token 结算，不按申请的秒数收费。请勿启用未定价的工具或设置 `callback_url`、`webhook`。
 
 HTTP 200 表示上游已受理。保存响应中的 `id`，用它[查询任务](/api-reference/endpoint/ark-video-status)。每次新生成使用不同的幂等键。
 
